@@ -6,7 +6,6 @@
   <title>Education Hub | Live Studio & Digital Board</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
-  <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
   <style>
@@ -20,7 +19,7 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- TOP STUDIO HEADER -->
+  <!-- HEADER -->
   <header class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-5 h-16 flex items-center justify-between gap-2 sticky top-0 z-30">
     <div class="flex items-center gap-2.5 min-w-0">
       <div class="w-9 h-9 rounded-xl bg-red-600 flex items-center justify-center text-white shrink-0">
@@ -34,7 +33,6 @@
       </div>
     </div>
 
-    <!-- MEDIA & BROADCAST CONTROLS -->
     <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
       <button onclick="toggleCamera()" id="toggleCamBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-red-400 shrink-0 transition hover:bg-slate-700">
         <i class="fa-solid fa-video-slash mr-1"></i>Cam: OFF
@@ -49,34 +47,38 @@
         Go Live
       </button>
       <button onclick="endLiveBroadcast()" id="endLiveBtn" class="hidden px-3.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold shrink-0 transition">
-        End Live
+        End & Save
       </button>
     </div>
   </header>
 
-  <!-- SESSION SETUP BAR (WITH BATCH PIN) -->
+  <!-- SETUP BAR -->
   <div class="bg-slate-900 border-b border-slate-800 px-3 sm:px-5 py-2.5 grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
     <select id="liveBatch" onchange="onBatchSelect()" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600">
       <option value="">Select Batch...</option>
     </select>
-    <input id="livePin" type="text" placeholder="Batch PIN (Required)" class="bg-slate-800 border border-amber-500/70 rounded-xl px-3 py-2 text-amber-300 font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
     <input id="liveSubject" type="text" placeholder="Subject (e.g. Maths)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
     <input id="liveTopic" type="text" placeholder="Topic (e.g. Trigonometry)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
     <input id="liveTeacher" type="text" placeholder="Teacher Name" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+    <input id="teacherPicUrl" type="text" placeholder="Teacher Pic URL (optional)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
     <input id="ytStreamId" type="text" placeholder="YouTube Live ID (optional)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
   </div>
 
-  <!-- MAIN WORKSPACE -->
+  <!-- WORKSPACE -->
   <div class="flex-1 flex flex-col lg:flex-row min-h-0">
-
-    <!-- DIGITAL WHITEBOARD AREA -->
+    <!-- WHITEBOARD -->
     <div class="flex-1 flex flex-col bg-slate-950 relative min-h-[420px]">
-      <!-- Board Toolbar -->
+      <!-- TOOLBAR -->
       <div class="bg-slate-900/90 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 flex-wrap">
           <button onclick="setTool('pen')" id="tool-pen" class="tool-btn tool-active px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-pen mr-1"></i>Pen</button>
           <button onclick="setTool('highlighter')" id="tool-highlighter" class="tool-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-highlighter mr-1"></i>Highlight</button>
           <button onclick="setTool('eraser')" id="tool-eraser" class="tool-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-eraser mr-1"></i>Eraser</button>
+
+          <label class="px-2.5 py-1.5 rounded-lg border border-indigo-600 bg-indigo-950/70 text-indigo-300 text-xs font-bold cursor-pointer hover:bg-indigo-900">
+            <i class="fa-solid fa-file-import mr-1"></i>Import Slide/Img
+            <input type="file" id="slideImportInput" accept="image/*,.pdf,.ppt,.pptx" class="hidden" onchange="importSlide(event)" />
+          </label>
 
           <div class="flex items-center gap-1 ml-1">
             <button onclick="setColor('#ffffff')" class="w-5 h-5 rounded-full bg-white border border-slate-500"></button>
@@ -85,40 +87,35 @@
             <button onclick="setColor('#4ade80')" class="w-5 h-5 rounded-full bg-green-400 border border-slate-500"></button>
             <button onclick="setColor('#f87171')" class="w-5 h-5 rounded-full bg-red-400 border border-slate-500"></button>
           </div>
-
           <input id="brushSize" type="range" min="1" max="24" value="3" class="w-20 accent-blue-500 ml-1" title="Brush Size" />
         </div>
 
         <div class="flex items-center gap-1.5">
           <button onclick="toggleBoardBg()" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold hover:bg-slate-700">Board Color</button>
-          <button onclick="undoBoard()" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold hover:bg-slate-700"><i class="fa-solid fa-rotate-left"></i></button>
           <button onclick="clearBoard()" class="px-2.5 py-1.5 rounded-lg border border-red-800 bg-red-950/60 text-red-300 text-xs font-bold hover:bg-red-900">Clear</button>
         </div>
       </div>
 
-      <!-- Canvas Wrapper -->
+      <!-- CANVAS WRAPPER -->
       <div class="flex-1 relative overflow-hidden bg-slate-950" id="canvasWrap">
         <canvas id="boardCanvas" class="w-full h-full block"></canvas>
 
-        <!-- Teacher PiP Camera -->
-        <div id="pipCamWrap" class="hidden absolute bottom-4 right-4 w-44 h-32 rounded-2xl overflow-hidden border-2 border-blue-500 shadow-2xl bg-slate-900">
+        <!-- TEACHER CORNER CAM -->
+        <div id="pipCamWrap" class="hidden absolute bottom-4 right-4 w-40 h-28 rounded-2xl overflow-hidden border-2 border-blue-500 shadow-2xl bg-slate-900">
           <video id="teacherCam" autoplay muted playsinline class="w-full h-full object-cover"></video>
-          <div id="camOffOverlay" class="hidden absolute inset-0 bg-slate-900/90 flex items-center justify-center text-xs text-slate-400 font-bold">Cam OFF</div>
         </div>
       </div>
     </div>
 
-    <!-- RIGHT PANEL: LIVE CHAT & PARTICIPANTS -->
-    <aside class="w-full lg:w-80 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col max-h-[380px] lg:max-h-none">
+    <!-- CHAT -->
+    <aside class="w-full lg:w-80 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col max-h-[360px] lg:max-h-none">
       <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
         <h2 class="font-extrabold text-xs uppercase tracking-wider text-slate-300">Live Classroom Chat</h2>
         <span id="joinedCount" class="px-2 py-0.5 rounded-full bg-blue-900/60 text-blue-300 text-[10px] font-bold">0 joined</span>
       </div>
-
       <div id="chatBox" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs">
         <p class="text-slate-500 text-center py-6">Start a live class to see student doubts here.</p>
       </div>
-
       <form onsubmit="sendTeacherMsg(event)" class="p-3 border-t border-slate-800 flex gap-2">
         <input id="teacherMsgInput" type="text" placeholder="Reply to students..." class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
         <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Send</button>
@@ -149,7 +146,7 @@
     let currentSessionId = null;
     let mediaStream = null, camOn = false, micOn = false;
     let mediaRecorder = null, recordedChunks = [], isRecording = false;
-    let syncTimer = null;
+    let camSnapTimer = null;
 
     function getData() { return JSON.parse(localStorage.getItem(KEY)) || defaultDB; }
     function saveData(d) {
@@ -187,7 +184,23 @@
       }
     }
 
-    // ON-DEMAND CAMERA & MIC
+    // LIVE CAMERA SNAPSHOT SYNC TO CORNER FOR STUDENTS
+    function startCamSnapshotSync() {
+      stopCamSnapshotSync();
+      const video = document.getElementById('teacherCam');
+      const snapCanvas = document.createElement('canvas');
+      snapCanvas.width = 160; snapCanvas.height = 120;
+      const sctx = snapCanvas.getContext('2d');
+      camSnapTimer = setInterval(() => {
+        if (!currentSessionId || !camOn || !video.videoWidth) return;
+        sctx.drawImage(video, 0, 0, 160, 120);
+        firebase.database().ref(`${KEY}_cam/${currentSessionId}`).set(snapCanvas.toDataURL('image/jpeg', 0.4));
+      }, 600);
+    }
+    function stopCamSnapshotSync() {
+      if (camSnapTimer) { clearInterval(camSnapTimer); camSnapTimer = null; }
+    }
+
     async function toggleCamera() {
       if (!mediaStream || !mediaStream.getVideoTracks().length) {
         try {
@@ -197,15 +210,16 @@
           document.getElementById('teacherCam').srcObject = mediaStream;
           document.getElementById('pipCamWrap').classList.remove('hidden');
           camOn = true;
+          startCamSnapshotSync();
         } catch {
-          return alert('Camera permission allow karein (ya bina camera ke padhate rahein).');
+          return alert('Camera permission allow karein (ya Teacher Pic URL use karein).');
         }
       } else {
         camOn = !camOn;
         mediaStream.getVideoTracks().forEach(t => t.enabled = camOn);
         document.getElementById('pipCamWrap').classList.toggle('hidden', !camOn);
+        if (camOn) startCamSnapshotSync(); else stopCamSnapshotSync();
       }
-      document.getElementById('camOffOverlay').classList.toggle('hidden', camOn);
       updateMediaUI();
     }
 
@@ -217,7 +231,7 @@
           aStream.getAudioTracks().forEach(t => mediaStream.addTrack(t));
           micOn = true;
         } catch {
-          return alert('Mic permission allow karein (ya bina mic ke padhate rahein).');
+          return alert('Mic permission allow karein.');
         }
       } else {
         micOn = !micOn;
@@ -235,39 +249,32 @@
       mBtn.className = `px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold shrink-0 transition ${micOn ? 'text-emerald-400' : 'text-red-400'}`;
     }
 
-    // LIVE BROADCAST WITH REQUIRED BATCH PIN
     function startLiveBroadcast() {
       const batchId = document.getElementById('liveBatch').value;
-      const pin = document.getElementById('livePin').value.trim();
       const subject = document.getElementById('liveSubject').value.trim() || 'General';
       const topic = document.getElementById('liveTopic').value.trim() || 'Live Class';
       const teacher = document.getElementById('liveTeacher').value.trim() || 'Main Teacher';
+      const teacherPic = document.getElementById('teacherPicUrl').value.trim();
       const ytStreamId = document.getElementById('ytStreamId').value.trim();
 
       if (!batchId) return alert('Pehle upar se ek Batch select karein!');
-      if (!pin) return alert('Is batch ke liye ek PIN daalna zaroori hai (taaki sirf PIN wale students join kar sakein).');
 
       const d = getData();
       const batch = d.batches.find(b => b.id === batchId);
       if (!batch) return alert('Batch nahi mila.');
 
-      // If batch already has a PIN set, verify it matches
-      if (batch.pin && batch.pin !== pin) {
-        return alert(`Galat PIN! Is batch (${batch.name}) ka sahi PIN daalein.`);
-      }
-      if (!batch.pin) batch.pin = pin;
-
       const sessionId = 'live_' + Date.now();
       currentSessionId = sessionId;
+
       d.liveSessions.unshift({
         sessionId,
         classroomId: 'ROOM-' + Math.floor(1000 + Math.random() * 9000),
         batchId,
         batchName: batch.name,
-        batchPin: pin,
         subject,
         topic,
         teacher,
+        teacherPic,
         youtubeStreamId: ytStreamId,
         status: 'LIVE',
         startedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -276,10 +283,13 @@
       });
       saveData(d);
 
+      // Clear old stroke stream and send initial background
+      firebase.database().ref(`${KEY}_strokes/${sessionId}`).set({ bg: boardBg, strokes: null });
+
       document.getElementById('goLiveBtn').classList.add('hidden');
       document.getElementById('endLiveBtn').classList.remove('hidden');
-      document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 live-pulse"></span> LIVE • ${subject} (PIN: ${pin})`;
-      syncBoardToFirebase();
+      document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 live-pulse"></span> LIVE • ${subject}`;
+      if (camOn) startCamSnapshotSync();
       renderChat();
     }
 
@@ -287,17 +297,35 @@
       if (!currentSessionId) return;
       const d = getData();
       const s = d.liveSessions.find(x => x.sessionId === currentSessionId);
-      if (s) s.status = 'ENDED';
+      if (s) {
+        s.status = 'ENDED';
+        // AUTO-ADD TO RECORDED CLASSES FOLDER IN THE BATCH
+        const batch = d.batches.find(b => b.id === s.batchId);
+        if (batch) {
+          if (!batch.materials) batch.materials = [];
+          const snapshotImg = canvas.toDataURL('image/jpeg', 0.5);
+          batch.materials.unshift({
+            id: 'rec_' + Date.now(),
+            type: 'class',
+            title: `${s.subject}: ${s.topic} (Live Recording)`,
+            teacher: s.teacher,
+            date: new Date().toLocaleDateString(),
+            image: snapshotImg,
+            url: s.youtubeStreamId ? `https://www.youtube.com/watch?v=${s.youtubeStreamId}` : snapshotImg
+          });
+        }
+      }
       saveData(d);
+      stopCamSnapshotSync();
       currentSessionId = null;
 
       document.getElementById('goLiveBtn').classList.remove('hidden');
       document.getElementById('endLiveBtn').classList.add('hidden');
       document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span> Offline`;
       if (isRecording) toggleRecording();
+      alert('Live Class khatam hui aur automatic Recorded Classes folder mein save ho gayi!');
     }
 
-    // RECORDING
     function toggleRecording() {
       const btn = document.getElementById('recordBtn');
       if (!isRecording) {
@@ -328,7 +356,6 @@
       }
     }
 
-    // CHAT
     function renderChat() {
       const s = getData().liveSessions.find(x => x.sessionId === currentSessionId);
       if (!s) return;
@@ -365,54 +392,56 @@
       renderChat();
     }
 
-    // DIGITAL WHITEBOARD + LIVE FIREBASE SYNC
+    // SMOOTH REAL-TIME STROKE WHITEBOARD + SLIDE/IMAGE IMPORT
     const canvas = document.getElementById('boardCanvas');
     const ctx = canvas.getContext('2d');
     let drawing = false, tool = 'pen', color = '#ffffff', boardBg = '#090d16';
-    let history = [];
-
-    function syncBoardToFirebase() {
-      if (!currentSessionId) return;
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => {
-        const imgData = canvas.toDataURL('image/jpeg', 0.45);
-        firebase.database().ref(`${KEY}_boards/${currentSessionId}`).set({
-          image: imgData,
-          updatedAt: Date.now()
-        });
-      }, 150);
-    }
+    let lastNorm = null;
 
     function resizeCanvas() {
       const wrap = document.getElementById('canvasWrap');
-      const prev = history.length ? history[history.length - 1] : null;
       canvas.width = wrap.clientWidth;
       canvas.height = wrap.clientHeight;
       ctx.fillStyle = boardBg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      if (prev) {
-        const img = new Image();
-        img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        img.src = prev;
-      }
     }
     window.addEventListener('resize', resizeCanvas);
 
-    function saveState() {
-      if (history.length > 20) history.shift();
-      history.push(canvas.toDataURL());
+    function importSlide(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        return alert('Best clarity ke liye PDF/PPT slide ko Image (JPG/PNG) mein save karke import karein.');
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          ctx.fillStyle = boardBg;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+          const w = img.width * scale, h = img.height * scale;
+          ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+          if (currentSessionId) {
+            firebase.database().ref(`${KEY}_strokes/${currentSessionId}/bgImage`).set(canvas.toDataURL('image/jpeg', 0.6));
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
     }
 
-    function getPos(e) {
+    function getNormPos(e) {
       const rect = canvas.getBoundingClientRect();
       const cx = e.touches ? e.touches[0].clientX : e.clientX;
       const cy = e.touches ? e.touches[0].clientY : e.clientY;
-      return { x: cx - rect.left, y: cy - rect.top };
+      return { x: cx - rect.left, y: cy - rect.top, nx: (cx - rect.left) / rect.width, ny: (cy - rect.top) / rect.height };
     }
 
     function startDraw(e) {
       drawing = true;
-      const p = getPos(e);
+      const p = getNormPos(e);
+      lastNorm = { x: p.nx, y: p.ny };
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineCap = 'round';
@@ -425,17 +454,27 @@
     function draw(e) {
       if (!drawing) return;
       e.preventDefault();
-      const p = getPos(e);
+      const p = getNormPos(e);
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
+
+      if (currentSessionId && lastNorm) {
+        firebase.database().ref(`${KEY}_strokes/${currentSessionId}/list`).push({
+          x1: lastNorm.x, y1: lastNorm.y,
+          x2: p.nx, y2: p.ny,
+          c: tool === 'eraser' ? boardBg : color,
+          w: Number(document.getElementById('brushSize').value) * (tool === 'eraser' ? 4 : (tool === 'highlighter' ? 5 : 1)),
+          a: tool === 'highlighter' ? 0.35 : 1
+        });
+      }
+      lastNorm = { x: p.nx, y: p.ny };
     }
 
     function endDraw() {
       if (!drawing) return;
       drawing = false;
       ctx.globalAlpha = 1;
-      saveState();
-      syncBoardToFirebase();
+      lastNorm = null;
     }
 
     canvas.addEventListener('mousedown', startDraw);
@@ -455,20 +494,9 @@
     function clearBoard() {
       ctx.fillStyle = boardBg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      saveState();
-      syncBoardToFirebase();
-    }
-    function undoBoard() {
-      if (history.length <= 1) return clearBoard();
-      history.pop();
-      const img = new Image();
-      img.onload = () => {
-        ctx.fillStyle = boardBg;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        syncBoardToFirebase();
-      };
-      img.src = history[history.length - 1];
+      if (currentSessionId) {
+        firebase.database().ref(`${KEY}_strokes/${currentSessionId}`).set({ bg: boardBg, bgImage: null, list: null });
+      }
     }
     function toggleBoardBg() {
       boardBg = boardBg === '#090d16' ? '#14532d' : (boardBg === '#14532d' ? '#ffffff' : '#090d16');
@@ -477,7 +505,6 @@
     }
 
     resizeCanvas();
-    saveState();
     populateBatches();
   </script>
 </body>
