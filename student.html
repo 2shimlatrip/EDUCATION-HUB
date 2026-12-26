@@ -72,6 +72,40 @@
     </div>
   </div>
 
+  <!-- FULL-SCREEN LIVE CLASSROOM OVERLAY -->
+  <div id="classroomView" class="hidden fixed inset-0 z-50 bg-slate-950 text-white flex flex-col">
+    <div class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-red-500 live-dot shrink-0"></span>
+        <span id="crTitle" class="font-extrabold text-xs sm:text-sm truncate">LIVE CLASSROOM</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="document.getElementById('crChatDrawer').classList.toggle('hidden')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">
+          <i class="fa-solid fa-comments mr-1"></i>Chat
+        </button>
+        <button onclick="leaveClassroom()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">
+          Leave
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0 relative">
+      <div id="crPlayer" class="flex-1 bg-slate-950 flex items-center justify-center relative overflow-hidden">
+        <img id="liveBoardImg" class="hidden w-full h-full object-contain" alt="Live Board" />
+        <p id="liveBoardPlaceholder" class="text-slate-400 text-sm">Waiting for teacher's board...</p>
+      </div>
+
+      <div id="crChatDrawer" class="w-full lg:w-80 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col max-h-[40vh] lg:max-h-none shrink-0">
+        <div class="px-4 py-2.5 border-b border-slate-800 text-xs font-extrabold">Classroom Chat</div>
+        <div id="crComments" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+        <form onsubmit="sendClassComment(event)" class="p-3 border-t border-slate-800 flex gap-2">
+          <input id="crCommentInput" type="text" placeholder="Ask a doubt..." class="flex-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Send</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- FLOATING NOTICE -->
   <div class="bg-amber-400 dark:bg-amber-500 text-slate-950 text-xs font-bold py-1.5 px-3 flex items-center gap-2 z-40">
     <span class="px-2 py-0.5 rounded bg-slate-950 text-amber-400 text-[10px] uppercase shrink-0">Notice</span>
@@ -274,7 +308,7 @@
           </div>
         </section>
 
-        <!-- BATCH DETAIL & CLASSROOM -->
+        <!-- BATCH DETAIL -->
         <section id="view-batchDetail" class="app-view hidden space-y-5">
           <button onclick="switchNav('mybatches')" class="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
             ← Back to Batches
@@ -290,22 +324,6 @@
           </div>
 
           <div id="batchLiveNowSection" class="space-y-3"></div>
-
-          <div id="classroomView" class="hidden bg-white dark:bg-slate-900 rounded-3xl overflow-hidden border border-red-300 dark:border-red-700/60 shadow-sm">
-            <div class="bg-red-600 text-white px-5 py-2.5 flex items-center justify-between text-xs font-bold">
-              <span id="crTitle">LIVE CLASSROOM</span>
-              <button onclick="leaveClassroom()" class="underline">Leave</button>
-            </div>
-            <div id="crPlayer" class="aspect-video bg-slate-950 flex items-center justify-center text-white text-sm"></div>
-            <div class="p-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-700 space-y-2.5">
-              <div class="text-xs font-extrabold">Classroom Chat (Isolated Session)</div>
-              <div id="crComments" class="max-h-48 overflow-y-auto space-y-2"></div>
-              <form onsubmit="sendClassComment(event)" class="flex gap-2">
-                <input id="crCommentInput" type="text" placeholder="Ask a doubt..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
-                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-bold">Send</button>
-              </form>
-            </div>
-          </div>
 
           <div id="teacherTabs" class="flex flex-wrap gap-2"></div>
           <div class="flex gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 w-fit">
@@ -326,6 +344,7 @@
     let activeBatchId = null, activeSessionId = null, activeTeacher = 'ALL', activeFolder = 'class';
     let selectedCategory = 'ALL';
     let checkoutBatch = null, finalAmount = 0;
+    let boardListenerRef = null;
 
     const firebaseConfig = {
       apiKey: "AIzaSyDtYE6lDqE6GUTP3f0409-yxMXrAKpvIfM",
@@ -345,9 +364,7 @@
       razorpayKey: '', coupons: [], announcements: [], batches: [], students: [], liveSessions: [], notifications: []
     };
 
-    function getData() {
-      return JSON.parse(localStorage.getItem(KEY)) || defaultDB;
-    }
+    function getData() { return JSON.parse(localStorage.getItem(KEY)) || defaultDB; }
     function saveData(d) {
       localStorage.setItem(KEY, JSON.stringify(d));
       dbRef.set(d);
@@ -394,7 +411,7 @@
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('nav-active', b.dataset.nav === view));
       document.getElementById('pageTitle').textContent = titles[view] || 'Education Hub';
       toggleSidebar(false);
-      if (view !== 'batchDetail') { activeBatchId = null; activeSessionId = null; }
+      if (view !== 'batchDetail') { activeBatchId = null; }
       render();
     }
 
@@ -481,14 +498,14 @@
     }
 
     function openBatch(id) {
-      activeBatchId = id; activeSessionId = null; activeTeacher = 'ALL'; activeFolder = 'class';
+      activeBatchId = id; activeTeacher = 'ALL'; activeFolder = 'class';
       document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
       document.getElementById('view-batchDetail').classList.remove('hidden');
-      document.getElementById('classroomView').classList.add('hidden');
       document.getElementById('pageTitle').textContent = 'Batch Folder';
       renderBatchDetail();
     }
 
+    // JOIN LIVE WITH REQUIRED BATCH PIN + FULL-SCREEN BOARD
     function joinLiveSession(sid) {
       if (!user || user.mode !== 'google') { openAuth(); return alert('Please sign in to join live class.'); }
       const d = getData();
@@ -496,14 +513,32 @@
       if (!s || s.status !== 'LIVE') return alert('This live class has ended.');
       const st = d.students.find(x => x.email === user.email);
       if (!st || !st.enrolled.includes(s.batchId)) return alert('Please enroll in this batch first.');
+
+      const batch = d.batches.find(b => b.id === s.batchId);
+      const requiredPin = s.batchPin || (batch && batch.pin) || '';
+      if (requiredPin) {
+        const enteredPin = prompt(`"${s.batchName}" live class join karne ke liye Batch PIN daalein:`);
+        if (!enteredPin || enteredPin.trim() !== requiredPin) {
+          return alert('Galat Batch PIN! Entry denied.');
+        }
+      }
+
       if (!s.participants.includes(user.email)) { s.participants.push(user.email); saveData(d); }
-      activeBatchId = s.batchId; activeSessionId = sid;
-      document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
-      document.getElementById('view-batchDetail').classList.remove('hidden');
+      activeBatchId = s.batchId;
+      activeSessionId = sid;
       document.getElementById('classroomView').classList.remove('hidden');
       renderClassroom();
     }
-    function leaveClassroom() { activeSessionId = null; document.getElementById('classroomView').classList.add('hidden'); renderBatchDetail(); }
+
+    function leaveClassroom() {
+      if (boardListenerRef) {
+        boardListenerRef.off();
+        boardListenerRef = null;
+      }
+      activeSessionId = null;
+      document.getElementById('classroomView').classList.add('hidden');
+      if (activeBatchId) renderBatchDetail();
+    }
 
     function sendClassComment(e) {
       e.preventDefault();
@@ -514,14 +549,40 @@
       s.appComments.push({ sender: user.name, role: 'student', text: txt, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
       saveData(d); document.getElementById('crCommentInput').value = ''; renderClassroom();
     }
+
     function renderClassroom() {
       const s = getData().liveSessions.find(x => x.sessionId === activeSessionId);
       if (!s || s.status !== 'LIVE') return leaveClassroom();
-      document.getElementById('crTitle').textContent = `🔴 ${s.subject} – ${s.topic} (${s.teacher})`;
-      document.getElementById('crPlayer').innerHTML = s.youtubeStreamId
-        ? `<iframe class="w-full h-full" src="https://www.youtube.com/embed/${s.youtubeStreamId}?rel=0" frameborder="0" allowfullscreen></iframe>`
-        : `<div class="text-center p-6"><i class="fa-solid fa-chalkboard-user text-4xl text-blue-400 mb-2"></i><p class="font-bold">Connected to Live Room: ${s.classroomId}</p></div>`;
-      document.getElementById('crComments').innerHTML = (s.appComments || []).map(c => `<div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"><b>${c.sender}:</b> ${c.text}</div>`).join('') || `<p class="text-[11px] text-slate-400">No comments yet.</p>`;
+
+      document.getElementById('crTitle').textContent = `${s.subject} – ${s.topic} (${s.teacher})`;
+      const player = document.getElementById('crPlayer');
+
+      if (s.youtubeStreamId) {
+        player.innerHTML = `<iframe class="w-full h-full" src="https://www.youtube.com/embed/${s.youtubeStreamId}?autoplay=1&rel=0" frameborder="0" allowfullscreen></iframe>`;
+      } else {
+        if (!document.getElementById('liveBoardImg')) {
+          player.innerHTML = `<img id="liveBoardImg" class="hidden w-full h-full object-contain" alt="Live Board" /><p id="liveBoardPlaceholder" class="text-slate-400 text-sm">Connected to Live Room: ${s.classroomId} — Waiting for teacher's board...</p>`;
+        }
+        if (!boardListenerRef) {
+          boardListenerRef = firebase.database().ref(`${KEY}_boards/${s.sessionId}`);
+          boardListenerRef.on('value', (snap) => {
+            const val = snap.val();
+            const img = document.getElementById('liveBoardImg');
+            const ph = document.getElementById('liveBoardPlaceholder');
+            if (val && val.image && img) {
+              img.src = val.image;
+              img.classList.remove('hidden');
+              if (ph) ph.classList.add('hidden');
+            }
+          });
+        }
+      }
+
+      document.getElementById('crComments').innerHTML = (s.appComments || []).map(c => `
+        <div class="p-2 rounded-xl bg-slate-800 border border-slate-700 text-xs">
+          <b class="${c.role === 'teacher' ? 'text-blue-400' : 'text-emerald-400'}">${c.sender}:</b> ${c.text}
+        </div>
+      `).join('') || `<p class="text-[11px] text-slate-400">No comments yet.</p>`;
     }
 
     function setTeacher(t) { activeTeacher = t; renderBatchDetail(); }
