@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Education Hub | Master Admin Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background: #0f172a; color: #f8fafc; }
+    .live-dot { animation: pulse 1.3s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  </style>
+</head>
+<body class="min-h-screen p-4 sm:p-6">
+  <div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- HEADER -->
+    <div class="bg-slate-800/90 border border-slate-700 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-blue-400">Education Hub • Multi-Session v5</span>
+        <h1 class="text-2xl font-extrabold">Master Admin Portal</h1>
+        <p class="text-xs text-slate-400 mt-0.5">Manage Batches, Teacher Folders, Live Sessions, Coupons, Razorpay & Announcements.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="live.html" target="_blank" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-bold flex items-center gap-2">
+          <i class="fa-solid fa-tower-broadcast"></i> Open Live Studio
+        </a>
+        <a href="student.html" target="_blank" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-bold flex items-center gap-2">
+          <i class="fa-solid fa-graduation-cap"></i> Open Student App
+        </a>
+      </div>
+    </div>
+
+    <!-- KPI CARDS -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl">
+        <p class="text-xs text-slate-400">Active Live Classes</p>
+        <h2 id="kpiLiveNow" class="text-2xl font-extrabold text-red-400 mt-1">0</h2>
+      </div>
+      <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl">
+        <p class="text-xs text-slate-400">Total Batches</p>
+        <h2 id="kpiBatches" class="text-2xl font-extrabold mt-1">0</h2>
+      </div>
+      <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl">
+        <p class="text-xs text-slate-400">Active Coupons</p>
+        <h2 id="kpiCoupons" class="text-2xl font-extrabold text-amber-400 mt-1">0</h2>
+      </div>
+      <div class="bg-slate-800 border border-slate-700 p-5 rounded-2xl">
+        <p class="text-xs text-slate-400">Students</p>
+        <h2 id="kpiStudents" class="text-2xl font-extrabold text-emerald-400 mt-1">0</h2>
+      </div>
+    </div>
+
+    <!-- LIVE CLASSES MANAGEMENT TABLE -->
+    <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 overflow-x-auto space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="font-extrabold text-lg flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500 live-dot"></span> Live Classes Management
+        </h3>
+        <span class="text-xs text-slate-400">Monitor & end independent batch sessions</span>
+      </div>
+      <table class="w-full text-left text-sm">
+        <thead class="text-xs uppercase text-slate-400 border-b border-slate-700">
+          <tr>
+            <th class="py-2 pr-4">Batch</th>
+            <th class="py-2 pr-4">Subject / Topic</th>
+            <th class="py-2 pr-4">Teacher</th>
+            <th class="py-2 pr-4">Status</th>
+            <th class="py-2 pr-4">Students</th>
+            <th class="py-2 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody id="liveSessionsTable" class="divide-y divide-slate-700/60"></tbody>
+      </table>
+    </div>
+
+    <!-- CREATE BATCH + UPLOAD MATERIAL -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 space-y-4">
+        <h3 class="text-lg font-extrabold flex items-center gap-2">
+          <i class="fa-solid fa-folder-plus text-blue-400"></i> Create Batch
+        </h3>
+        <form onsubmit="createBatch(event)" class="space-y-3">
+          <input id="bName" type="text" required placeholder="Batch Name (e.g. SSC CGL 2027)" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <input id="bCategory" type="text" required placeholder="Category (SSC/RRB)" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
+            <input id="bPrice" type="number" min="0" required placeholder="Price ₹ (0 = Free)" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
+          </div>
+          <input id="bTeachers" type="text" required placeholder="Teachers (comma separated: Anand Sir, Rahul Sir)" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+          <textarea id="bDesc" rows="2" required placeholder="Short batch description..." class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm"></textarea>
+          <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700 space-y-2">
+            <label class="block text-[11px] font-bold text-slate-300 uppercase">Batch Banner (Optional)</label>
+            <input id="bImgFile" type="file" accept="image/*" onchange="previewImg(event, 'imgPreview', 'batch')" class="w-full text-xs text-slate-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:text-xs file:font-bold" />
+            <input id="bImgUrl" type="url" oninput="previewUrl('bImgUrl', 'imgPreview', 'batch')" placeholder="Or Image URL" class="w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs" />
+            <img id="imgPreview" class="hidden w-full h-24 object-cover rounded-lg border border-slate-700" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 font-bold text-sm">Create Batch</button>
+        </form>
+      </div>
+
+      <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 space-y-4 lg:col-span-2">
+        <h3 class="text-lg font-extrabold flex items-center gap-2">
+          <i class="fa-solid fa-chalkboard-user text-amber-400"></i> Upload Recorded Class / Notes / PPT
+        </h3>
+        <form onsubmit="addMaterial(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Select Batch</label>
+            <select id="mBatchId" onchange="populateTeacherSelect()" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Teacher Folder</label>
+            <select id="mTeacher" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Folder Type</label>
+            <select id="mType" required class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm">
+              <option value="class">Recorded Class</option>
+              <option value="notes">Notes (PDF)</option>
+              <option value="ppt">PPT / Slides</option>
+            </select>
+          </div>
+          <div class="sm:col-span-3">
+            <input id="mTitle" type="text" required placeholder="Title (e.g. Percentage - Lecture 1)" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
+          </div>
+          <div class="sm:col-span-3">
+            <input id="mUrl" type="url" required placeholder="YouTube / Google Drive / PDF Link" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
+          </div>
+          <div class="sm:col-span-3 p-3 rounded-xl bg-slate-900/80 border border-slate-700 flex flex-col sm:flex-row gap-3 items-center">
+            <input id="mImgFile" type="file" accept="image/*" onchange="previewImg(event, 'matImgPreview', 'mat')" class="w-full sm:w-auto text-xs text-slate-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-amber-500 file:text-slate-950 file:text-xs file:font-bold" />
+            <input id="mImgUrl" type="url" oninput="previewUrl('mImgUrl', 'matImgPreview', 'mat')" placeholder="Or Thumbnail URL" class="flex-1 w-full px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs" />
+            <img id="matImgPreview" class="hidden w-20 h-12 object-cover rounded-lg border border-slate-700" />
+          </div>
+          <div class="sm:col-span-3">
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm">Upload to Teacher Folder</button>
+          </div>
+        </form>
+        <div class="pt-3 border-t border-slate-700 flex flex-col sm:flex-row gap-2">
+          <input id="newTeacherName" type="text" placeholder="Add new teacher to selected batch" class="flex-1 px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+          <button onclick="addTeacherToBatch()" type="button" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold">+ Add Teacher</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- COUPONS + RAZORPAY + FLOATING NOTICE -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 space-y-4">
+        <h3 class="text-base font-extrabold"><i class="fa-solid fa-ticket text-emerald-400 mr-2"></i>Coupon Codes</h3>
+        <form onsubmit="addCoupon(event)" class="space-y-2.5">
+          <input id="cpCode" type="text" required placeholder="Code (e.g. EDU50)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm uppercase" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="cpType" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs">
+              <option value="percent">% Discount</option>
+              <option value="flat">Flat ₹ Off</option>
+            </select>
+            <input id="cpValue" type="number" min="1" required placeholder="Value" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 font-bold text-xs">Create Coupon</button>
+        </form>
+        <div id="couponList" class="space-y-1.5 max-h-32 overflow-y-auto text-xs"></div>
+      </div>
+
+      <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 space-y-4">
+        <h3 class="text-base font-extrabold"><i class="fa-solid fa-indian-rupee-sign text-blue-400 mr-2"></i>Razorpay Key ID</h3>
+        <input id="rzpKeyInput" type="text" placeholder="rzp_test_xxxxxxxxxxxx" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs" />
+        <button onclick="saveRazorpayKey()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 font-bold text-xs">Save Razorpay Key</button>
+        <p id="rzpStatus" class="text-[11px] text-emerald-400"></p>
+      </div>
+
+      <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 space-y-4">
+        <h3 class="text-base font-extrabold"><i class="fa-solid fa-bullhorn text-amber-400 mr-2"></i>Floating Notice</h3>
+        <textarea id="noticeInput" rows="2" placeholder="Scrolling notice bar..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs"></textarea>
+        <button onclick="updateNotice()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs">Update Notice</button>
+      </div>
+    </div>
+
+    <!-- ANNOUNCEMENTS -->
+    <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 space-y-4">
+      <h3 class="text-lg font-extrabold"><i class="fa-solid fa-newspaper text-blue-400 mr-2"></i>Announcements</h3>
+      <form onsubmit="addAnnouncement(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <input id="annTitle" type="text" required placeholder="Post Title" class="sm:col-span-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
+        <input id="annLink" type="url" placeholder="Optional Link" class="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
+        <textarea id="annBody" rows="2" required placeholder="Announcement details..." class="sm:col-span-3 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm"></textarea>
+        <button type="submit" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 font-bold text-xs w-fit">Publish Post</button>
+      </form>
+      <div id="adminAnnList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+
+    <!-- ALL BATCHES TABLE -->
+    <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 overflow-x-auto">
+      <h3 class="font-extrabold text-lg mb-4">All Batches</h3>
+      <table class="w-full text-left text-sm">
+        <thead class="text-xs uppercase text-slate-400 border-b border-slate-700">
+          <tr>
+            <th class="py-2 pr-4">Batch</th>
+            <th class="py-2 pr-4">Teachers</th>
+            <th class="py-2 pr-4">Price</th>
+            <th class="py-2 pr-4">Live PIN</th>
+            <th class="py-2 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody id="batchTable" class="divide-y divide-slate-700/60"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const KEY = 'edu_hub_pro_v5';
+    let batchImgData = '';
+    let matImgData = '';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDtYE6lDqE6GUTP3f0409-yxMXrAKpvIfM",
+      authDomain: "education-hub-a1cd9.firebaseapp.com",
+      databaseURL: "https://education-hub-a1cd9-default-rtdb.firebaseio.com",
+      projectId: "education-hub-a1cd9",
+      storageBucket: "education-hub-a1cd9.firebasestorage.app",
+      messagingSenderId: "243255083632",
+      appId: "1:243255083632:web:89ff230cc03346fb10aab5",
+      measurementId: "G-KKX0KJEJ10"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const dbRef = firebase.database().ref(KEY);
+
+    const defaultDB = {
+      notice: 'Welcome to Education Hub!',
+      razorpayKey: '',
+      coupons: [],
+      announcements: [],
+      batches: [],
+      students: [],
+      liveSessions: [],
+      notifications: []
+    };
+
+    function getData() {
+      return JSON.parse(localStorage.getItem(KEY)) || defaultDB;
+    }
+    function saveData(d) {
+      localStorage.setItem(KEY, JSON.stringify(d));
+      dbRef.set(d);
+    }
+
+    dbRef.on('value', (snap) => {
+      const cloud = snap.val();
+      if (cloud) {
+        const normalized = {
+          ...defaultDB,
+          ...cloud,
+          coupons: cloud.coupons || [],
+          announcements: cloud.announcements || [],
+          batches: (cloud.batches || []).map(b => ({ ...b, teachers: b.teachers || ['Main Teacher'], materials: b.materials || [] })),
+          students: (cloud.students || []).map(s => ({ ...s, enrolled: s.enrolled || [] })),
+          liveSessions: (cloud.liveSessions || []).map(s => ({ ...s, participants: s.participants || [], appComments: s.appComments || [] })),
+          notifications: cloud.notifications || []
+        };
+        localStorage.setItem(KEY, JSON.stringify(normalized));
+        render();
+      }
+    });
+
+    function genPin() { return String(Math.floor(100000 + Math.random() * 900000)); }
+
+    function previewImg(e, id, t) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = evt => {
+        if (t === 'batch') batchImgData = evt.target.result; else matImgData = evt.target.result;
+        const p = document.getElementById(id); p.src = evt.target.result; p.classList.remove('hidden');
+      };
+      r.readAsDataURL(f);
+    }
+    function previewUrl(inId, pId, t) {
+      const u = document.getElementById(inId).value.trim();
+      const p = document.getElementById(pId);
+      if (u) { if (t === 'batch') batchImgData = ''; else matImgData = ''; p.src = u; p.classList.remove('hidden'); }
+      else p.classList.add('hidden');
+    }
+
+    function createBatch(e) {
+      e.preventDefault();
+      const teachers = document.getElementById('bTeachers').value.split(',').map(t => t.trim()).filter(Boolean);
+      const d = getData();
+      d.batches.unshift({
+        id: 'b_' + Date.now(),
+        name: document.getElementById('bName').value.trim(),
+        category: document.getElementById('bCategory').value.trim(),
+        price: Number(document.getElementById('bPrice').value) || 0,
+        desc: document.getElementById('bDesc').value.trim(),
+        teachers: teachers.length ? teachers : ['Main Teacher'],
+        image: batchImgData || document.getElementById('bImgUrl').value.trim() || '',
+        livePin: genPin(),
+        materials: []
+      });
+      saveData(d);
+      batchImgData = '';
+      document.getElementById('imgPreview').classList.add('hidden');
+      e.target.reset();
+      render();
+    }
+
+    function populateTeacherSelect() {
+      const d = getData();
+      const b = d.batches.find(x => x.id === document.getElementById('mBatchId').value);
+      document.getElementById('mTeacher').innerHTML = b && b.teachers?.length
+        ? b.teachers.map(t => `<option value="${t}">${t}</option>`).join('')
+        : `<option value="General">General</option>`;
+    }
+
+    function addTeacherToBatch() {
+      const name = document.getElementById('newTeacherName').value.trim();
+      const bid = document.getElementById('mBatchId').value;
+      if (!name || !bid) return;
+      const d = getData();
+      const b = d.batches.find(x => x.id === bid);
+      if (b && !b.teachers.includes(name)) { b.teachers.push(name); saveData(d); render(); }
+      document.getElementById('newTeacherName').value = '';
+    }
+
+    function addMaterial(e) {
+      e.preventDefault();
+      const d = getData();
+      const b = d.batches.find(x => x.id === document.getElementById('mBatchId').value);
+      if (!b) return alert('Create a batch first!');
+      b.materials.unshift({
+        id: 'm_' + Date.now(),
+        teacher: document.getElementById('mTeacher').value,
+        type: document.getElementById('mType').value,
+        title: document.getElementById('mTitle').value.trim(),
+        url: document.getElementById('mUrl').value.trim(),
+        image: matImgData || document.getElementById('mImgUrl').value.trim() || '',
+        date: new Date().toLocaleDateString()
+      });
+      saveData(d);
+      matImgData = '';
+      document.getElementById('matImgPreview').classList.add('hidden');
+      e.target.reset();
+      render();
+    }
+
+    function endSession(sessionId) {
+      const d = getData();
+      const s = d.liveSessions.find(x => x.sessionId === sessionId);
+      if (!s) return;
+      s.status = 'ENDED';
+      s.endTime = new Date().toISOString();
+      const durMin = Math.max(1, Math.round((new Date(s.endTime) - new Date(s.startTime)) / 60000));
+      s.duration = `${durMin} min`;
+      saveData(d);
+      render();
+    }
+
+    function addCoupon(e) {
+      e.preventDefault();
+      const code = document.getElementById('cpCode').value.trim().toUpperCase();
+      const d = getData();
+      d.coupons = d.coupons.filter(c => c.code !== code);
+      d.coupons.push({ code, type: document.getElementById('cpType').value, value: Number(document.getElementById('cpValue').value) });
+      saveData(d); e.target.reset(); render();
+    }
+    function delCoupon(code) { const d = getData(); d.coupons = d.coupons.filter(c => c.code !== code); saveData(d); render(); }
+    function saveRazorpayKey() { const d = getData(); d.razorpayKey = document.getElementById('rzpKeyInput').value.trim(); saveData(d); render(); alert('Saved!'); }
+    function updateNotice() { const d = getData(); d.notice = document.getElementById('noticeInput').value.trim() || d.notice; saveData(d); document.getElementById('noticeInput').value = ''; alert('Updated!'); }
+    function addAnnouncement(e) {
+      e.preventDefault();
+      const d = getData();
+      d.announcements.unshift({
+        id: 'a_' + Date.now(),
+        title: document.getElementById('annTitle').value.trim(),
+        body: document.getElementById('annBody').value.trim(),
+        link: document.getElementById('annLink').value.trim(),
+        date: new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+      });
+      saveData(d); e.target.reset(); render();
+    }
+    function delAnnouncement(id) { const d = getData(); d.announcements = d.announcements.filter(a => a.id !== id); saveData(d); render(); }
+    function deleteBatch(id) { if (!confirm('Delete batch?')) return; const d = getData(); d.batches = d.batches.filter(x => x.id !== id); saveData(d); render(); }
+
+    function render() {
+      const d = getData();
+      const liveNow = (d.liveSessions || []).filter(s => s.status === 'LIVE');
+      document.getElementById('kpiLiveNow').textContent = liveNow.length;
+      document.getElementById('kpiBatches').textContent = d.batches.length;
+      document.getElementById('kpiCoupons').textContent = d.coupons.length;
+      document.getElementById('kpiStudents').textContent = d.students.length;
+
+      document.getElementById('rzpKeyInput').value = d.razorpayKey || '';
+      document.getElementById('rzpStatus').textContent = d.razorpayKey ? 'Razorpay Key Configured' : 'Demo Mode (no key)';
+
+      const sessions = d.liveSessions || [];
+      document.getElementById('liveSessionsTable').innerHTML = sessions.length
+        ? sessions.slice(0, 15).map(s => {
+            const b = d.batches.find(x => x.id === s.batchId);
+            const isLive = s.status === 'LIVE';
+            return `
+              <tr>
+                <td class="py-3 pr-4 font-bold text-white">${b ? b.name : 'Batch'}</td>
+                <td class="py-3 pr-4"><div class="text-xs font-bold text-blue-300">${s.subject}</div><div class="text-[11px] text-slate-400">${s.topic}</div></td>
+                <td class="py-3 pr-4 text-xs text-slate-300">${s.teacher}</td>
+                <td class="py-3 pr-4">${isLive ? `<span class="px-2 py-0.5 rounded-full bg-red-600/20 text-red-400 text-[11px] font-bold">🔴 LIVE</span>` : `<span class="text-xs text-slate-500">ENDED (${s.duration || '-'})</span>`}</td>
+                <td class="py-3 pr-4 font-bold text-emerald-400">${(s.participants || []).length}</td>
+                <td class="py-3 text-right">${isLive ? `<button onclick="endSession('${s.sessionId}')" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">End Session</button>` : '-'}</td>
+              </tr>`;
+          }).join('')
+        : `<tr><td colspan="6" class="py-5 text-center text-slate-400 text-xs">No live sessions yet.</td></tr>`;
+
+      const sel = document.getElementById('mBatchId');
+      const prev = sel.value;
+      sel.innerHTML = d.batches.length ? d.batches.map(b => `<option value="${b.id}">${b.name}</option>`).join('') : `<option value="">No batches</option>`;
+      if (prev && d.batches.some(b => b.id === prev)) sel.value = prev;
+      populateTeacherSelect();
+
+      document.getElementById('couponList').innerHTML = d.coupons.map(c => `
+        <div class="flex justify-between bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700">
+          <span class="font-bold text-emerald-400">${c.code} (${c.type === 'percent' ? c.value + '%' : '₹' + c.value})</span>
+          <button onclick="delCoupon('${c.code}')" class="text-red-400 text-[11px]">Remove</button>
+        </div>`).join('');
+
+      document.getElementById('adminAnnList').innerHTML = d.announcements.map(a => `
+        <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 flex justify-between gap-2">
+          <div><div class="font-bold text-sm">${a.title}</div><p class="text-xs text-slate-400">${a.body}</p></div>
+          <button onclick="delAnnouncement('${a.id}')" class="text-red-400 text-xs font-bold">Del</button>
+        </div>`).join('');
+
+      document.getElementById('batchTable').innerHTML = d.batches.map(b => `
+        <tr>
+          <td class="py-3 pr-4 font-bold">${b.name}</td>
+          <td class="py-3 pr-4 text-xs text-slate-300">${(b.teachers || []).join(', ')}</td>
+          <td class="py-3 pr-4 font-bold text-emerald-400">${b.price > 0 ? '₹' + b.price : 'FREE'}</td>
+          <td class="py-3 pr-4 text-xs text-amber-400 font-bold">${b.livePin}</td>
+          <td class="py-3 text-right"><button onclick="deleteBatch('${b.id}')" class="px-2.5 py-1 rounded bg-slate-700 text-xs font-bold">Delete</button></td>
+        </tr>`).join('');
+    }
+    render();
+  </script>
+</body>
+</html>

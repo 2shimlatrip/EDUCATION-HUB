@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Education Hub | Student Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; transition: background-color 0.25s, color 0.25s; }
+    .live-dot { animation: pulse 1.3s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .marquee-wrap { overflow: hidden; white-space: nowrap; }
+    .marquee-text { display: inline-block; padding-left: 100%; animation: marquee 20s linear infinite; }
+    @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+    .nav-active { background: #1d4ed8; color: #ffffff !important; box-shadow: 0 4px 12px rgba(29,78,216,0.28); }
+    .folder-active { background: #1d4ed8; color: #ffffff !important; }
+    .hide-scroll::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
+
+  <!-- AUTH MODAL -->
+  <div id="authModal" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800">
+      <div class="bg-gradient-to-br from-blue-700 via-indigo-700 to-slate-900 p-7 text-white text-center">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-white/15 flex items-center justify-center text-3xl mb-3 border border-white/20">
+          <i class="fa-solid fa-graduation-cap"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight">Education Hub</h1>
+        <p class="text-xs text-blue-100 mt-1">Interactive Student Learning Portal</p>
+      </div>
+      <div class="p-6 space-y-3">
+        <input id="sName" type="text" placeholder="Full Name" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+        <input id="sEmail" type="email" placeholder="Google / Gmail Address" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+        <button onclick="loginGoogle()" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm flex items-center justify-center gap-2 transition">
+          <i class="fa-brands fa-google"></i> Continue with Google / Gmail
+        </button>
+        <button onclick="loginGuest()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-sm transition">
+          Continue as Guest
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKOUT MODAL -->
+  <div id="checkoutModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-200 dark:border-slate-800">
+      <div class="flex justify-between items-center">
+        <h3 class="font-extrabold text-lg">Enroll in Batch</h3>
+        <button onclick="closeCheckout()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="bg-slate-50 dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+        <div id="coBatchName" class="font-extrabold"></div>
+        <div class="flex items-baseline gap-2 mt-1">
+          <span id="coFinalPrice" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">₹0</span>
+          <span id="coOldPrice" class="text-xs text-slate-400 line-through hidden"></span>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <input id="coCouponInput" type="text" placeholder="Coupon code" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs uppercase" />
+        <button onclick="applyCoupon()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-blue-700 text-white text-xs font-bold">Apply</button>
+      </div>
+      <p id="coCouponMsg" class="text-xs font-semibold hidden"></p>
+      <button onclick="proceedPayment()" class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-sm" id="coPayBtn">Proceed to Pay</button>
+    </div>
+  </div>
+
+  <!-- FLOATING NOTICE -->
+  <div class="bg-amber-400 dark:bg-amber-500 text-slate-950 text-xs font-bold py-1.5 px-3 flex items-center gap-2 z-40">
+    <span class="px-2 py-0.5 rounded bg-slate-950 text-amber-400 text-[10px] uppercase shrink-0">Notice</span>
+    <div class="marquee-wrap flex-1"><span id="noticeText" class="marquee-text">Welcome to Education Hub!</span></div>
+  </div>
+
+  <!-- APP SHELL -->
+  <div class="flex-1 flex relative">
+    <div id="sidebarOverlay" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-30 hidden lg:hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 h-screen w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-40 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+      <div class="p-5 space-y-6 overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3 cursor-pointer" onclick="switchNav('home')">
+            <div class="w-10 h-10 rounded-xl bg-blue-700 text-white flex items-center justify-center text-lg shadow-sm">
+              <i class="fa-solid fa-graduation-cap"></i>
+            </div>
+            <div>
+              <span class="font-extrabold text-base leading-none block">Education Hub</span>
+              <span class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Student Portal</span>
+            </div>
+          </div>
+          <button onclick="toggleSidebar(false)" class="lg:hidden text-slate-400 hover:text-slate-700 dark:hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <nav class="space-y-1.5 text-sm font-semibold">
+          <button onclick="switchNav('home')" data-nav="home" class="nav-btn nav-active w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i class="fa-solid fa-house w-5 text-center"></i> Dashboard
+          </button>
+          <button onclick="switchNav('mybatches')" data-nav="mybatches" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i class="fa-solid fa-bookmark w-5 text-center"></i> Your Batches
+            <span id="navMyCount" class="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-bold">0</span>
+          </button>
+          <button onclick="switchNav('allbatches')" data-nav="allbatches" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i class="fa-solid fa-layer-group w-5 text-center"></i> All Batches
+          </button>
+          <button onclick="switchNav('livenow')" data-nav="livenow" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i class="fa-solid fa-tower-broadcast w-5 text-center text-red-500"></i> Live Now
+            <span id="navLiveBadge" class="hidden ml-auto text-[10px] px-2 py-0.5 rounded-full bg-red-600 text-white font-bold">LIVE</span>
+          </button>
+          <button onclick="switchNav('announcements')" data-nav="announcements" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i class="fa-solid fa-bullhorn w-5 text-center"></i> Announcements
+          </button>
+          <div class="pt-3 mt-3 border-t border-slate-200 dark:border-slate-800">
+            <button onclick="switchNav('settings')" data-nav="settings" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <i class="fa-solid fa-gear w-5 text-center"></i> Settings
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <button onclick="toggleTheme()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:opacity-90 transition">
+          <span class="flex items-center gap-2"><i id="themeIcon" class="fa-solid fa-moon text-indigo-500"></i> <span id="themeLabel">Dark Mode</span></span>
+          <div class="w-9 h-5 bg-slate-300 dark:bg-blue-600 rounded-full p-0.5 flex items-center transition">
+            <div class="w-4 h-4 bg-white rounded-full shadow transform dark:translate-x-4 transition"></div>
+          </div>
+        </button>
+
+        <div onclick="openAuth()" class="flex items-center gap-3 p-2.5 rounded-2xl bg-blue-50 dark:bg-slate-800/80 border border-blue-100 dark:border-slate-700 cursor-pointer hover:opacity-95 transition">
+          <div id="userAvatar" class="w-9 h-9 rounded-full bg-blue-700 text-white flex items-center justify-center font-extrabold text-sm shrink-0">G</div>
+          <div class="min-w-0 flex-1">
+            <div id="userNameText" class="text-xs font-extrabold truncate">Guest</div>
+            <div id="userModeText" class="text-[10px] text-blue-700 dark:text-blue-400 font-semibold truncate">Click to Sign In</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar(true)" class="lg:hidden w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <h2 id="pageTitle" class="font-extrabold text-lg sm:text-xl truncate">Dashboard</h2>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div class="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl px-3 py-1.5 border border-slate-200 dark:border-slate-700">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs mr-2"></i>
+            <input id="globalSearch" oninput="renderAllBatches()" type="text" placeholder="Search batches..." class="bg-transparent text-xs focus:outline-none w-40 dark:text-white" />
+          </div>
+          <button onclick="toggleTheme()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-amber-400 flex items-center justify-center transition">
+            <i id="topThemeIcon" class="fa-solid fa-moon text-sm"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
+        <!-- HOME -->
+        <section id="view-home" class="app-view space-y-6">
+          <div class="bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 text-white rounded-3xl p-6 sm:p-7 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="text-xs font-bold text-blue-200 uppercase tracking-wider">Welcome back</span>
+              <h1 id="heroGreeting" class="text-2xl sm:text-3xl font-extrabold mt-0.5">Ready to learn today?</h1>
+              <p class="text-xs sm:text-sm text-blue-100 mt-1">Access your enrolled batches, join live classes, and check announcements.</p>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button onclick="switchNav('mybatches')" class="px-4 py-2.5 rounded-xl bg-white text-slate-900 font-bold text-xs hover:bg-blue-50 transition">My Batches</button>
+              <button onclick="switchNav('allbatches')" class="px-4 py-2.5 rounded-xl bg-blue-600/50 border border-white/25 text-white font-bold text-xs hover:bg-blue-600 transition">Explore All</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">Your Batches</div>
+              <div id="statMyBatches" class="text-2xl font-extrabold text-blue-700 dark:text-blue-400 mt-1">0</div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">Available Batches</div>
+              <div id="statAllBatches" class="text-2xl font-extrabold mt-1">0</div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">Live Now</div>
+              <div id="statLiveNow" class="text-2xl font-extrabold text-red-600 dark:text-red-400 mt-1">0</div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">Announcements</div>
+              <div id="statAnnouncements" class="text-2xl font-extrabold text-amber-500 mt-1">0</div>
+            </div>
+          </div>
+
+          <div id="homeLiveAlerts" class="space-y-2.5"></div>
+
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-lg">Your Enrolled Batches</h3>
+              <button onclick="switchNav('mybatches')" class="text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline">See all →</button>
+            </div>
+            <div id="homeMyBatchesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+          </div>
+        </section>
+
+        <!-- YOUR BATCHES -->
+        <section id="view-mybatches" class="app-view hidden space-y-4">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-slate-500 dark:text-slate-400">All batches you have enrolled in.</p>
+            <button onclick="switchNav('allbatches')" class="px-3.5 py-2 rounded-xl bg-blue-700 text-white text-xs font-bold">+ Browse More</button>
+          </div>
+          <div id="myBatchesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- ALL BATCHES -->
+        <section id="view-allbatches" class="app-view hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div id="categoryFilter" class="flex gap-2 overflow-x-auto hide-scroll pb-1"></div>
+            <input id="mobileSearch" oninput="document.getElementById('globalSearch').value=this.value; renderAllBatches()" type="text" placeholder="Search batches..." class="sm:hidden px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+          </div>
+          <div id="allBatchesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- LIVE NOW -->
+        <section id="view-livenow" class="app-view hidden space-y-4">
+          <div id="allLiveList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ANNOUNCEMENTS -->
+        <section id="view-announcements" class="app-view hidden space-y-4">
+          <div id="annList" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="view-settings" class="app-view hidden space-y-5 max-w-2xl">
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <h3 class="font-extrabold text-base flex items-center gap-2">
+              <i class="fa-solid fa-palette text-blue-600"></i> Appearance
+            </h3>
+            <div class="grid grid-cols-2 gap-3">
+              <button onclick="setTheme('light')" id="btnLightMode" class="p-4 rounded-2xl border-2 border-blue-600 bg-slate-50 text-slate-900 text-left space-y-1 transition">
+                <i class="fa-solid fa-sun text-amber-500 text-xl"></i>
+                <div class="font-extrabold text-sm">Light Mode</div>
+                <div class="text-[11px] text-slate-500">Clean bright interface</div>
+              </button>
+              <button onclick="setTheme('dark')" id="btnDarkMode" class="p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-900 text-white text-left space-y-1 transition">
+                <i class="fa-solid fa-moon text-indigo-400 text-xl"></i>
+                <div class="font-extrabold text-sm">Dark Mode</div>
+                <div class="text-[11px] text-slate-400">Easy on eyes at night</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <h3 class="font-extrabold text-base flex items-center gap-2">
+              <i class="fa-solid fa-user-circle text-emerald-600"></i> Account
+            </h3>
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div id="settingsUserName" class="font-extrabold text-sm">Guest</div>
+                <div id="settingsUserEmail" class="text-xs text-slate-500 dark:text-slate-400">Not signed in with Gmail</div>
+              </div>
+              <button onclick="openAuth()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">
+                Switch / Sign In
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- BATCH DETAIL & CLASSROOM -->
+        <section id="view-batchDetail" class="app-view hidden space-y-5">
+          <button onclick="switchNav('mybatches')" class="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
+            ← Back to Batches
+          </button>
+
+          <div class="relative rounded-3xl overflow-hidden shadow-md bg-gradient-to-r from-blue-700 to-slate-900 text-white">
+            <img id="bdBannerImg" class="hidden absolute inset-0 w-full h-full object-cover opacity-30" />
+            <div class="relative p-6">
+              <span id="bdCategory" class="text-[11px] font-bold uppercase text-blue-200"></span>
+              <h2 id="bdName" class="text-2xl font-extrabold mt-0.5"></h2>
+              <p id="bdDesc" class="text-xs text-blue-100 mt-1"></p>
+            </div>
+          </div>
+
+          <div id="batchLiveNowSection" class="space-y-3"></div>
+
+          <div id="classroomView" class="hidden bg-white dark:bg-slate-900 rounded-3xl overflow-hidden border border-red-300 dark:border-red-700/60 shadow-sm">
+            <div class="bg-red-600 text-white px-5 py-2.5 flex items-center justify-between text-xs font-bold">
+              <span id="crTitle">LIVE CLASSROOM</span>
+              <button onclick="leaveClassroom()" class="underline">Leave</button>
+            </div>
+            <div id="crPlayer" class="aspect-video bg-slate-950 flex items-center justify-center text-white text-sm"></div>
+            <div class="p-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div class="text-xs font-extrabold">Classroom Chat (Isolated Session)</div>
+              <div id="crComments" class="max-h-48 overflow-y-auto space-y-2"></div>
+              <form onsubmit="sendClassComment(event)" class="flex gap-2">
+                <input id="crCommentInput" type="text" placeholder="Ask a doubt..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-bold">Send</button>
+              </form>
+            </div>
+          </div>
+
+          <div id="teacherTabs" class="flex flex-wrap gap-2"></div>
+          <div class="flex gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 w-fit">
+            <button onclick="setFolder('class')" id="ft-class" class="ftab folder-active px-4 py-2 rounded-xl text-xs font-bold">Recorded Classes</button>
+            <button onclick="setFolder('notes')" id="ft-notes" class="ftab px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300">Notes</button>
+            <button onclick="setFolder('ppt')" id="ft-ppt" class="ftab px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300">PPTs</button>
+          </div>
+          <div id="folderItems" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const KEY = 'edu_hub_pro_v5';
+    const THEME_KEY = 'edu_hub_theme';
+    let user = JSON.parse(localStorage.getItem('edu_hub_user_v5')) || null;
+    let activeBatchId = null, activeSessionId = null, activeTeacher = 'ALL', activeFolder = 'class';
+    let selectedCategory = 'ALL';
+    let checkoutBatch = null, finalAmount = 0;
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDtYE6lDqE6GUTP3f0409-yxMXrAKpvIfM",
+      authDomain: "education-hub-a1cd9.firebaseapp.com",
+      databaseURL: "https://education-hub-a1cd9-default-rtdb.firebaseio.com",
+      projectId: "education-hub-a1cd9",
+      storageBucket: "education-hub-a1cd9.firebasestorage.app",
+      messagingSenderId: "243255083632",
+      appId: "1:243255083632:web:89ff230cc03346fb10aab5",
+      measurementId: "G-KKX0KJEJ10"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const dbRef = firebase.database().ref(KEY);
+
+    const defaultDB = {
+      notice: 'Welcome to Education Hub!',
+      razorpayKey: '', coupons: [], announcements: [], batches: [], students: [], liveSessions: [], notifications: []
+    };
+
+    function getData() {
+      return JSON.parse(localStorage.getItem(KEY)) || defaultDB;
+    }
+    function saveData(d) {
+      localStorage.setItem(KEY, JSON.stringify(d));
+      dbRef.set(d);
+    }
+
+    dbRef.on('value', (snap) => {
+      const cloud = snap.val();
+      if (cloud) {
+        const normalized = {
+          ...defaultDB,
+          ...cloud,
+          coupons: cloud.coupons || [],
+          announcements: cloud.announcements || [],
+          batches: (cloud.batches || []).map(b => ({ ...b, teachers: b.teachers || ['Main Teacher'], materials: b.materials || [] })),
+          students: (cloud.students || []).map(s => ({ ...s, enrolled: s.enrolled || [] })),
+          liveSessions: (cloud.liveSessions || []).map(s => ({ ...s, participants: s.participants || [], appComments: s.appComments || [] })),
+          notifications: cloud.notifications || []
+        };
+        localStorage.setItem(KEY, JSON.stringify(normalized));
+        render();
+      }
+    });
+
+    function setTheme(mode) {
+      const isDark = mode === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      localStorage.setItem(THEME_KEY, mode);
+      document.getElementById('themeIcon').className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-500';
+      document.getElementById('topThemeIcon').className = isDark ? 'fa-solid fa-sun text-sm' : 'fa-solid fa-moon text-sm';
+      document.getElementById('themeLabel').textContent = isDark ? 'Light Mode' : 'Dark Mode';
+      document.getElementById('btnLightMode').classList.toggle('border-blue-600', !isDark);
+      document.getElementById('btnDarkMode').classList.toggle('border-blue-600', isDark);
+    }
+    function toggleTheme() { setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
+    function toggleSidebar(open) {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('sidebarOverlay').classList.toggle('hidden', !open);
+    }
+
+    const titles = { home: 'Dashboard', mybatches: 'Your Batches', allbatches: 'All Batches', livenow: 'Live Classes', announcements: 'Announcements', settings: 'Settings', batchDetail: 'Batch Folder' };
+    function switchNav(view) {
+      document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+      document.getElementById('view-' + view).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('nav-active', b.dataset.nav === view));
+      document.getElementById('pageTitle').textContent = titles[view] || 'Education Hub';
+      toggleSidebar(false);
+      if (view !== 'batchDetail') { activeBatchId = null; activeSessionId = null; }
+      render();
+    }
+
+    function openAuth() { document.getElementById('authModal').classList.remove('hidden'); }
+    function loginGoogle() {
+      const name = document.getElementById('sName').value.trim();
+      const email = document.getElementById('sEmail').value.trim().toLowerCase();
+      if (!name || !email.includes('@')) return alert('Enter valid name and Gmail.');
+      const d = getData();
+      if (!d.students.find(s => s.email === email)) d.students.push({ name, email, enrolled: [] });
+      saveData(d);
+      user = { name, email, mode: 'google' };
+      localStorage.setItem('edu_hub_user_v5', JSON.stringify(user));
+      document.getElementById('authModal').classList.add('hidden');
+      render();
+    }
+    function loginGuest() {
+      user = { name: 'Guest', email: '', mode: 'guest' };
+      localStorage.setItem('edu_hub_user_v5', JSON.stringify(user));
+      document.getElementById('authModal').classList.add('hidden');
+      render();
+    }
+
+    function startEnroll(id) {
+      if (!user || user.mode !== 'google') { openAuth(); return alert('Please sign in with Google/Gmail first.'); }
+      const b = getData().batches.find(x => x.id === id); if (!b) return;
+      if (b.price <= 0) return completeEnrollment(b.id);
+      checkoutBatch = b; finalAmount = b.price;
+      document.getElementById('coBatchName').textContent = b.name;
+      document.getElementById('coFinalPrice').textContent = '₹' + finalAmount;
+      document.getElementById('coOldPrice').classList.add('hidden');
+      document.getElementById('coCouponMsg').classList.add('hidden');
+      document.getElementById('coPayBtn').textContent = `Pay ₹${finalAmount} with Razorpay`;
+      const m = document.getElementById('checkoutModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeCheckout() { const m = document.getElementById('checkoutModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function applyCoupon() {
+      const code = document.getElementById('coCouponInput').value.trim().toUpperCase();
+      const cp = getData().coupons.find(c => c.code === code);
+      const msg = document.getElementById('coCouponMsg');
+      if (!cp) { msg.textContent = 'Invalid coupon.'; msg.className = 'text-xs text-red-500'; msg.classList.remove('hidden'); return; }
+      const disc = cp.type === 'percent' ? Math.round((checkoutBatch.price * cp.value) / 100) : cp.value;
+      finalAmount = Math.max(0, checkoutBatch.price - disc);
+      document.getElementById('coOldPrice').textContent = '₹' + checkoutBatch.price;
+      document.getElementById('coOldPrice').classList.remove('hidden');
+      document.getElementById('coFinalPrice').textContent = finalAmount === 0 ? 'FREE' : '₹' + finalAmount;
+      document.getElementById('coPayBtn').textContent = finalAmount === 0 ? 'Enroll Free' : `Pay ₹${finalAmount} with Razorpay`;
+      msg.textContent = `Saved ₹${disc}!`; msg.className = 'text-xs text-emerald-600 dark:text-emerald-400'; msg.classList.remove('hidden');
+    }
+    function proceedPayment() {
+      if (finalAmount <= 0) { completeEnrollment(checkoutBatch.id); return closeCheckout(); }
+      const d = getData();
+      if (!d.razorpayKey) { if (confirm(`Demo Mode: Simulate ₹${finalAmount} payment?`)) { completeEnrollment(checkoutBatch.id); closeCheckout(); } return; }
+      new Razorpay({ key: d.razorpayKey, amount: finalAmount * 100, currency: 'INR', name: 'Education Hub', description: checkoutBatch.name, prefill: { name: user.name, email: user.email }, handler: () => { completeEnrollment(checkoutBatch.id); closeCheckout(); } }).open();
+    }
+    function completeEnrollment(id) {
+      const d = getData();
+      const st = d.students.find(s => s.email === user.email);
+      if (st && !st.enrolled.includes(id)) st.enrolled.push(id);
+      saveData(d); render();
+    }
+
+    function batchCardHTML(b, isEnrolled, hasLive) {
+      return `
+        <div class="bg-white dark:bg-slate-900 rounded-3xl overflow-hidden border ${hasLive ? 'border-red-400 dark:border-red-600' : 'border-slate-200 dark:border-slate-800'} shadow-sm hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <div class="relative h-40 bg-gradient-to-br from-blue-700 to-slate-900 flex items-center justify-center">
+              ${b.image ? `<img src="${b.image}" class="w-full h-full object-cover" />` : `<i class="fa-solid fa-graduation-cap text-white/30 text-5xl"></i>`}
+              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 text-blue-700 text-[10px] font-extrabold">${b.category}</span>
+              ${hasLive ? `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>LIVE</span>` : `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-slate-900/80 text-emerald-400 text-[11px] font-extrabold">${b.price > 0 ? '₹' + b.price : 'FREE'}</span>`}
+            </div>
+            <div class="p-4">
+              <h3 class="font-extrabold text-base leading-snug">${b.name}</h3>
+              <p class="text-[11px] text-blue-700 dark:text-blue-400 font-semibold mt-0.5"><i class="fa-solid fa-chalkboard-user mr-1"></i>${(b.teachers || []).join(', ')}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">${b.desc}</p>
+            </div>
+          </div>
+          <div class="px-4 pb-4">
+            ${isEnrolled
+              ? `<button onclick="openBatch('${b.id}')" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition">Open Batch</button>`
+              : `<button onclick="startEnroll('${b.id}')" class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-bold transition">${b.price > 0 ? 'Buy (₹' + b.price + ')' : 'Enroll Free'}</button>`}
+          </div>
+        </div>`;
+    }
+
+    function openBatch(id) {
+      activeBatchId = id; activeSessionId = null; activeTeacher = 'ALL'; activeFolder = 'class';
+      document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+      document.getElementById('view-batchDetail').classList.remove('hidden');
+      document.getElementById('classroomView').classList.add('hidden');
+      document.getElementById('pageTitle').textContent = 'Batch Folder';
+      renderBatchDetail();
+    }
+
+    function joinLiveSession(sid) {
+      if (!user || user.mode !== 'google') { openAuth(); return alert('Please sign in to join live class.'); }
+      const d = getData();
+      const s = d.liveSessions.find(x => x.sessionId === sid);
+      if (!s || s.status !== 'LIVE') return alert('This live class has ended.');
+      const st = d.students.find(x => x.email === user.email);
+      if (!st || !st.enrolled.includes(s.batchId)) return alert('Please enroll in this batch first.');
+      if (!s.participants.includes(user.email)) { s.participants.push(user.email); saveData(d); }
+      activeBatchId = s.batchId; activeSessionId = sid;
+      document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+      document.getElementById('view-batchDetail').classList.remove('hidden');
+      document.getElementById('classroomView').classList.remove('hidden');
+      renderClassroom();
+    }
+    function leaveClassroom() { activeSessionId = null; document.getElementById('classroomView').classList.add('hidden'); renderBatchDetail(); }
+
+    function sendClassComment(e) {
+      e.preventDefault();
+      const txt = document.getElementById('crCommentInput').value.trim();
+      if (!txt || !activeSessionId) return;
+      const d = getData();
+      const s = d.liveSessions.find(x => x.sessionId === activeSessionId); if (!s) return;
+      s.appComments.push({ sender: user.name, role: 'student', text: txt, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+      saveData(d); document.getElementById('crCommentInput').value = ''; renderClassroom();
+    }
+    function renderClassroom() {
+      const s = getData().liveSessions.find(x => x.sessionId === activeSessionId);
+      if (!s || s.status !== 'LIVE') return leaveClassroom();
+      document.getElementById('crTitle').textContent = `🔴 ${s.subject} – ${s.topic} (${s.teacher})`;
+      document.getElementById('crPlayer').innerHTML = s.youtubeStreamId
+        ? `<iframe class="w-full h-full" src="https://www.youtube.com/embed/${s.youtubeStreamId}?rel=0" frameborder="0" allowfullscreen></iframe>`
+        : `<div class="text-center p-6"><i class="fa-solid fa-chalkboard-user text-4xl text-blue-400 mb-2"></i><p class="font-bold">Connected to Live Room: ${s.classroomId}</p></div>`;
+      document.getElementById('crComments').innerHTML = (s.appComments || []).map(c => `<div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"><b>${c.sender}:</b> ${c.text}</div>`).join('') || `<p class="text-[11px] text-slate-400">No comments yet.</p>`;
+    }
+
+    function setTeacher(t) { activeTeacher = t; renderBatchDetail(); }
+    function setFolder(f) {
+      activeFolder = f;
+      document.querySelectorAll('.ftab').forEach(b => { b.classList.remove('folder-active'); b.classList.add('text-slate-600', 'dark:text-slate-300'); });
+      const e = document.getElementById('ft-' + f);
+      e.classList.add('folder-active'); e.classList.remove('text-slate-600', 'dark:text-slate-300');
+      renderBatchDetail();
+    }
+    function setCat(c) { selectedCategory = c; renderAllBatches(); }
+
+    function renderAllBatches() {
+      const d = getData();
+      const st = user && user.mode === 'google' ? d.students.find(s => s.email === user.email) : null;
+      const enrolled = st ? st.enrolled : [];
+      const q = (document.getElementById('globalSearch').value || '').toLowerCase();
+
+      const cats = ['ALL', ...new Set(d.batches.map(b => b.category))];
+      document.getElementById('categoryFilter').innerHTML = cats.map(c => `
+        <button onclick="setCat('${c}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 border transition ${selectedCategory === c ? 'bg-blue-700 text-white border-blue-700' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${c}</button>`).join('');
+
+      const filtered = d.batches.filter(b =>
+        (selectedCategory === 'ALL' || b.category === selectedCategory) &&
+        (b.name.toLowerCase().includes(q) || b.category.toLowerCase().includes(q))
+      );
+      document.getElementById('allBatchesGrid').innerHTML = filtered.length
+        ? filtered.map(b => batchCardHTML(b, enrolled.includes(b.id), d.liveSessions.some(s => s.batchId === b.id && s.status === 'LIVE'))).join('')
+        : `<p class="col-span-full text-center text-slate-400 text-sm py-10">No batches found.</p>`;
+    }
+
+    function renderBatchDetail() {
+      const d = getData();
+      const b = d.batches.find(x => x.id === activeBatchId); if (!b) return;
+      document.getElementById('bdCategory').textContent = b.category;
+      document.getElementById('bdName').textContent = b.name;
+      document.getElementById('bdDesc').textContent = b.desc;
+      const bi = document.getElementById('bdBannerImg');
+      if (b.image) { bi.src = b.image; bi.classList.remove('hidden'); } else bi.classList.add('hidden');
+
+      const batchLives = d.liveSessions.filter(s => s.batchId === b.id && s.status === 'LIVE');
+      document.getElementById('batchLiveNowSection').innerHTML = batchLives.map(s => `
+        <div class="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-[10px] font-extrabold text-red-600 dark:text-red-400 uppercase">🔴 LIVE NOW • ${s.subject}</span>
+            <h4 class="font-extrabold">${s.topic}</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Teacher: ${s.teacher} • ${s.participants.length} joined</p>
+          </div>
+          <button onclick="joinLiveSession('${s.sessionId}')" class="px-5 py-2.5 rounded-xl bg-red-600 text-white text-xs font-extrabold">JOIN LIVE CLASS</button>
+        </div>`).join('');
+
+      document.getElementById('teacherTabs').innerHTML = ['ALL', ...(b.teachers || [])].map(t => `<button onclick="setTeacher('${t}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold border ${activeTeacher === t ? 'bg-slate-900 dark:bg-blue-700 text-white border-transparent' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${t === 'ALL' ? 'All Teachers' : t}</button>`).join('');
+
+      const items = (b.materials || []).filter(m => m.type === activeFolder && (activeTeacher === 'ALL' || m.teacher === activeTeacher));
+      document.getElementById('folderItems').innerHTML = items.map(m => `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 flex items-center gap-3 shadow-sm">
+          <div class="w-20 h-14 rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center shrink-0">${m.image ? `<img src="${m.image}" class="w-full h-full object-cover" />` : `<i class="fa-solid fa-file text-slate-400"></i>`}</div>
+          <div class="min-w-0 flex-1"><div class="font-bold text-sm truncate">${m.title}</div><div class="text-[11px] text-blue-700 dark:text-blue-400">${m.teacher} • ${m.date}</div></div>
+          <a href="${m.url}" target="_blank" class="px-3 py-2 rounded-xl bg-blue-700 text-white text-xs font-bold">Open</a>
+        </div>`).join('') || `<p class="col-span-full text-xs text-slate-400">No items in this folder yet.</p>`;
+    }
+
+    function render() {
+      const d = getData();
+      const uname = user ? user.name : 'Guest';
+      document.getElementById('userAvatar').textContent = uname.charAt(0).toUpperCase();
+      document.getElementById('userNameText').textContent = uname;
+      document.getElementById('userModeText').textContent = user && user.mode === 'google' ? user.email : 'Guest Mode (Sign in)';
+      document.getElementById('heroGreeting').textContent = `Hi, ${uname}!`;
+      document.getElementById('settingsUserName').textContent = uname;
+      document.getElementById('settingsUserEmail').textContent = user && user.email ? user.email : 'Not signed in with Gmail';
+      document.getElementById('noticeText').textContent = d.notice;
+
+      const st = user && user.mode === 'google' ? d.students.find(s => s.email === user.email) : null;
+      const enrolled = st ? st.enrolled : [];
+      const myBatches = d.batches.filter(b => enrolled.includes(b.id));
+      const activeLives = d.liveSessions.filter(s => s.status === 'LIVE');
+      const myLives = activeLives.filter(s => enrolled.includes(s.batchId));
+
+      document.getElementById('navMyCount').textContent = myBatches.length;
+      document.getElementById('navLiveBadge').classList.toggle('hidden', myLives.length === 0);
+      document.getElementById('statMyBatches').textContent = myBatches.length;
+      document.getElementById('statAllBatches').textContent = d.batches.length;
+      document.getElementById('statLiveNow').textContent = myLives.length;
+      document.getElementById('statAnnouncements').textContent = d.announcements.length;
+
+      document.getElementById('homeLiveAlerts').innerHTML = myLives.map(s => `
+        <div class="bg-red-600 text-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-md">
+          <div>
+            <div class="text-xs font-extrabold uppercase">🔴 ${s.subject} class is LIVE now</div>
+            <div class="text-sm font-bold">${s.batchName} • ${s.topic}</div>
+          </div>
+          <button onclick="joinLiveSession('${s.sessionId}')" class="px-4 py-2 rounded-xl bg-white text-red-600 text-xs font-extrabold">JOIN LIVE CLASS</button>
+        </div>`).join('');
+
+      const myHTML = myBatches.length
+        ? myBatches.map(b => batchCardHTML(b, true, activeLives.some(s => s.batchId === b.id))).join('')
+        : `<div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl p-8 text-center text-slate-400 text-sm border border-dashed border-slate-300 dark:border-slate-700">You haven't enrolled in any batch yet. Check <b>All Batches</b>!</div>`;
+      document.getElementById('homeMyBatchesGrid').innerHTML = myHTML;
+      document.getElementById('myBatchesGrid').innerHTML = myHTML;
+
+      document.getElementById('allLiveList').innerHTML = myLives.length
+        ? myLives.map(s => `
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-red-300 dark:border-red-700 shadow-sm flex flex-col justify-between gap-3">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold">🔴 LIVE NOW</span>
+                <h4 class="font-extrabold text-lg mt-2">${s.subject} – ${s.topic}</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400">${s.batchName} • ${s.teacher}</p>
+              </div>
+              <button onclick="joinLiveSession('${s.sessionId}')" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold">JOIN LIVE CLASS</button>
+            </div>`).join('')
+        : `<div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl p-8 text-center text-slate-400 text-sm">No live classes running in your batches right now.</div>`;
+
+      document.getElementById('annList').innerHTML = d.announcements.length
+        ? d.announcements.map(a => `
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
+              <div class="flex justify-between gap-2"><h4 class="font-extrabold text-sm">${a.title}</h4><span class="text-[10px] text-slate-400">${a.date}</span></div>
+              <p class="text-xs text-slate-600 dark:text-slate-400">${a.body}</p>
+              ${a.link ? `<a href="${a.link}" target="_blank" class="text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline inline-block pt-1">Open Link →</a>` : ''}
+            </div>`).join('')
+        : `<div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl p-8 text-center text-slate-400 text-sm">No announcements yet.</div>`;
+
+      renderAllBatches();
+      if (activeBatchId) renderBatchDetail();
+      if (activeSessionId) renderClassroom();
+    }
+
+    setTheme(localStorage.getItem(THEME_KEY) || 'light');
+    if (user) document.getElementById('authModal').classList.add('hidden');
+    render();
+  </script>
+</body>
+</html>
