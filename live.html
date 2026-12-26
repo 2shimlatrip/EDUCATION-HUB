@@ -8,6 +8,8 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- PeerJS for Direct Live Audio to Student App (No YouTube/OBS Needed) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
   <style>
@@ -38,7 +40,7 @@
 
     <div class="flex items-center gap-1.5 overflow-x-auto">
       <button onclick="toggleYtCleanMode()" id="ytCleanBtn" title="OBS YouTube Clean Mode" class="px-2.5 py-1.5 rounded-lg bg-red-950/70 border border-red-600 text-red-300 text-[11px] font-bold shrink-0 hover:bg-red-900">
-        <i class="fa-brands fa-youtube mr-1"></i>OBS YT Mode
+        <i class="fa-brands fa-youtube mr-1"></i>OBS Mode
       </button>
       <button onclick="toggleCamera()" id="toggleCamBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-red-400 shrink-0 hover:bg-slate-700">
         <i class="fa-solid fa-video-slash mr-1"></i>Cam
@@ -70,7 +72,7 @@
     <input id="liveTopic" type="text" placeholder="Topic (Algebra)" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
     <input id="liveTeacher" type="text" placeholder="Teacher Name" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
     <input id="teacherPicUrl" type="text" placeholder="Teacher Pic URL" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
-    <input id="ytStreamId" type="text" placeholder="YouTube Live Video ID" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+    <input id="ytStreamId" type="text" placeholder="YouTube Live ID (Optional)" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
   </div>
 
   <!-- WORKSPACE -->
@@ -180,6 +182,10 @@
     let mediaRecorder = null, recordedChunks = [], isRecording = false, camSnapTimer = null;
     let audioCtx = null, micAnalyser = null, micRaf = null, ytCleanOn = false;
 
+    // PeerJS Live Audio Broadcaster
+    let audioPeer = null;
+    let activeAudioCalls = {};
+
     function getData() { return JSON.parse(localStorage.getItem(KEY)) || defaultDB; }
     function saveData(d) { localStorage.setItem(KEY, JSON.stringify(d)); dbRef.set(d); }
 
@@ -220,13 +226,12 @@
       }
     }
 
-    // LIVE MIC METER (Verify your microphone is actually picking up sound)
+    // LIVE MIC METER
     function startMicMeter(stream) {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const src = audioCtx.createMediaStreamSource(stream);
-        micAnalyser = audioCtx.createAnalyser();
-        micAnalyser.fftSize = 64;
+        micAnalyser = audioCtx.createAnalyser(); micAnalyser.fftSize = 64;
         src.connect(micAnalyser);
         const data = new Uint8Array(micAnalyser.frequencyBinCount);
         const bar = document.getElementById('micLevelBar');
@@ -239,6 +244,49 @@
         }
         tick();
       } catch {}
+    }
+
+    // WEBRTC DIRECT AUDIO BROADCAST (To every joined student in real-time!)
+    function initAudioBroadcaster(sessionId) {
+      if (audioPeer) { try { audioPeer.destroy(); } catch {} }
+      const peerId = 'eduhub_' + sessionId;
+      audioPeer = new Peer(peerId);
+      audioPeer.on('open', () => {
+        console.log('Audio broadcaster ready:', peerId);
+      });
+      // When a student pings their peerId via Firebase, call them with teacher's audio!
+      firebase.database().ref(`${KEY}_audio_listeners/${sessionId}`).on('child_added', (snap) => {
+        const studentPeerId = snap.val();
+        if (!studentPeerId || activeAudioCalls[studentPeerId]) return;
+        if (mediaStream && mediaStream.getAudioTracks().length) {
+          const audioOnly = new MediaStream(mediaStream.getAudioTracks());
+          const call = audioPeer.call(studentPeerId, audioOnly);
+          activeAudioCalls[studentPeerId] = call;
+        }
+      });
+    }
+
+    function stopAudioBroadcaster() {
+      if (currentSessionId) {
+        firebase.database().ref(`${KEY}_audio_listeners/${currentSessionId}`).off();
+      }
+      Object.values(activeAudioCalls).forEach(c => { try { c.close(); } catch {} });
+      activeAudioCalls = {};
+      if (audioPeer) { try { audioPeer.destroy(); } catch {} audioPeer = null; }
+    }
+
+    // Push live mic track to students who joined earlier when teacher turns Mic ON mid-class
+    function pushMicToWaitingStudents() {
+      if (!currentSessionId || !audioPeer || !mediaStream || !mediaStream.getAudioTracks().length) return;
+      const audioOnly = new MediaStream(mediaStream.getAudioTracks());
+      firebase.database().ref(`${KEY}_audio_listeners/${currentSessionId}`).once('value', (snap) => {
+        const listeners = snap.val() || {};
+        Object.values(listeners).forEach(studentPeerId => {
+          if (studentPeerId && !activeAudioCalls[studentPeerId]) {
+            activeAudioCalls[studentPeerId] = audioPeer.call(studentPeerId, audioOnly);
+          }
+        });
+      });
     }
 
     // CAMERA & MIC
@@ -282,11 +330,12 @@
           aStream.getAudioTracks().forEach(t => mediaStream.addTrack(t));
           micOn = true;
           startMicMeter(aStream);
-        } catch { return alert('Mic permission allow karein. (YouTube Live par aawaz ke liye OBS ka Mic/Aux check karein.)'); }
+          pushMicToWaitingStudents();
+        } catch { return alert('Mic permission allow karein taaki students ko aapki aawaz sunai de.'); }
       } else {
         micOn = !micOn;
         mediaStream.getAudioTracks().forEach(t => t.enabled = micOn);
-        if (micOn) startMicMeter(new MediaStream(mediaStream.getAudioTracks()));
+        if (micOn) { startMicMeter(new MediaStream(mediaStream.getAudioTracks())); pushMicToWaitingStudents(); }
         else if (micRaf) cancelAnimationFrame(micRaf);
       }
       updateMediaUI();
@@ -302,7 +351,7 @@
       mBtn.classList.toggle('text-red-400', !micOn);
     }
 
-    function startLiveBroadcast() {
+    async function startLiveBroadcast() {
       const batchId = document.getElementById('liveBatch').value;
       const subject = document.getElementById('liveSubject').value.trim() || 'General';
       const topic = document.getElementById('liveTopic').value.trim() || 'Live Class';
@@ -315,17 +364,30 @@
       const batch = d.batches.find(b => b.id === batchId);
       if (!batch) return alert('Batch nahi mila.');
 
+      // Auto-request mic quietly if not already on (so voice works immediately on app)
+      if (!micOn && (!mediaStream || !mediaStream.getAudioTracks().length)) {
+        try {
+          const aStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+          if (!mediaStream) mediaStream = new MediaStream();
+          aStream.getAudioTracks().forEach(t => mediaStream.addTrack(t));
+          micOn = true; startMicMeter(aStream); updateMediaUI();
+        } catch {
+          // Allow live even if teacher skips mic
+        }
+      }
+
       const sessionId = 'live_' + Date.now();
       currentSessionId = sessionId;
       d.liveSessions.unshift({
         sessionId, classroomId: 'ROOM-' + Math.floor(1000 + Math.random() * 9000),
         batchId, batchName: batch.name, subject, topic, teacher, teacherPic,
-        youtubeStreamId: ytStreamId, status: 'LIVE',
+        youtubeStreamId: ytStreamId, audioPeerId: 'eduhub_' + sessionId, status: 'LIVE',
         startedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         participants: [], appComments: []
       });
       saveData(d);
 
+      initAudioBroadcaster(sessionId);
       syncFullFrame();
       document.getElementById('goLiveBtn').classList.add('hidden');
       document.getElementById('endLiveBtn').classList.remove('hidden');
@@ -336,6 +398,7 @@
 
     function endLiveBroadcast() {
       if (!currentSessionId) return;
+      stopAudioBroadcaster();
       const d = getData();
       const s = d.liveSessions.find(x => x.sessionId === currentSessionId);
       if (s) {
@@ -415,9 +478,7 @@
     let drawing = false, tool = 'pen', color = '#ffffff';
     let startPt = null, lastNorm = null, snapshotBeforeShape = null, history = [];
 
-    function updatePageIndicator() {
-      document.getElementById('pageIndicator').textContent = `Page ${currentPageIdx + 1} / ${pages.length}`;
-    }
+    function updatePageIndicator() { document.getElementById('pageIndicator').textContent = `Page ${currentPageIdx + 1} / ${pages.length}`; }
     function saveCurrentPageData() { pages[currentPageIdx].dataUrl = canvas.toDataURL('image/png'); }
 
     function drawBackground(bg, grid) {
