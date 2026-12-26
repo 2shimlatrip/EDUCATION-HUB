@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Education Hub | Pro Live Studio & Digital Board</title>
+  <title>Education Hub | Careerwill-Style Pro Smart Board</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
-  <!-- PDF.js for Direct High-Quality PDF Import -->
+  <!-- PDF.js for High-Quality PDF Import -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- JSZip for Direct PPTX Parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
@@ -18,33 +20,34 @@
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
     canvas { touch-action: none; cursor: crosshair; }
     .tool-active { background: #2563eb !important; color: #ffffff !important; border-color: #3b82f6 !important; }
+    #laserDot { pointer-events: none; width: 16px; height: 16px; border-radius: 9999px; background: radial-gradient(circle, #fff 0%, #ef4444 45%, rgba(239,68,68,0) 75%); box-shadow: 0 0 14px 4px rgba(239,68,68,0.85); transform: translate(-50%, -50%); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- HEADER -->
-  <header class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-5 h-16 flex items-center justify-between gap-2 sticky top-0 z-30">
+  <!-- TOP HEADER -->
+  <header class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-5 h-14 flex items-center justify-between gap-2 sticky top-0 z-30">
     <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-9 h-9 rounded-xl bg-red-600 flex items-center justify-center text-white shrink-0">
-        <i class="fa-solid fa-tower-broadcast"></i>
+      <div class="w-8 h-8 rounded-xl bg-red-600 flex items-center justify-center text-white shrink-0">
+        <i class="fa-solid fa-chalkboard"></i>
       </div>
       <div class="min-w-0">
-        <h1 class="font-extrabold text-sm sm:text-base leading-none truncate">Pro Live Studio</h1>
-        <p id="statusLabel" class="text-[11px] text-slate-400 font-semibold mt-0.5 flex items-center gap-1.5">
+        <h1 class="font-extrabold text-sm leading-none truncate">Pro Smart Board Studio</h1>
+        <p id="statusLabel" class="text-[10px] text-slate-400 font-semibold mt-0.5 flex items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-slate-500"></span> Offline
         </p>
       </div>
     </div>
 
-    <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
+    <div class="flex items-center gap-1.5 overflow-x-auto">
       <button onclick="toggleCamera()" id="toggleCamBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-red-400 shrink-0 hover:bg-slate-700">
-        <i class="fa-solid fa-video-slash mr-1"></i>Cam: OFF
+        <i class="fa-solid fa-video-slash mr-1"></i>Cam
       </button>
       <button onclick="toggleMic()" id="toggleMicBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-red-400 shrink-0 hover:bg-slate-700">
-        <i class="fa-solid fa-microphone-slash mr-1"></i>Mic: OFF
+        <i class="fa-solid fa-microphone-slash mr-1"></i>Mic
       </button>
       <button onclick="toggleRecording()" id="recordBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 shrink-0 hover:bg-slate-700">
-        <i class="fa-solid fa-circle text-red-500 mr-1"></i>Record
+        <i class="fa-solid fa-circle text-red-500 mr-1"></i>Rec
       </button>
       <button onclick="startLiveBroadcast()" id="goLiveBtn" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shrink-0">
         Go Live
@@ -55,99 +58,101 @@
     </div>
   </header>
 
-  <!-- SETUP BAR -->
-  <div class="bg-slate-900 border-b border-slate-800 px-3 sm:px-5 py-2.5 grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
-    <select id="liveBatch" onchange="onBatchSelect()" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600">
+  <!-- SESSION SETUP BAR -->
+  <div class="bg-slate-900 border-b border-slate-800 px-3 sm:px-5 py-2 grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+    <select id="liveBatch" onchange="onBatchSelect()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600">
       <option value="">Select Batch...</option>
     </select>
-    <input id="liveSubject" type="text" placeholder="Subject (e.g. Maths)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
-    <input id="liveTopic" type="text" placeholder="Topic (e.g. Geometry)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
-    <input id="liveTeacher" type="text" placeholder="Teacher Name" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
-    <input id="teacherPicUrl" type="text" placeholder="Teacher Pic URL (optional)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
-    <input id="ytStreamId" type="text" placeholder="YouTube Live ID (optional)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+    <input id="liveSubject" type="text" placeholder="Subject (Maths)" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+    <input id="liveTopic" type="text" placeholder="Topic (Algebra)" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+    <input id="liveTeacher" type="text" placeholder="Teacher Name" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+    <input id="teacherPicUrl" type="text" placeholder="Teacher Pic URL" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+    <input id="ytStreamId" type="text" placeholder="YouTube Live ID" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
   </div>
 
   <!-- WORKSPACE -->
   <div class="flex-1 flex flex-col lg:flex-row min-h-0">
-    <!-- WHITEBOARD -->
-    <div class="flex-1 flex flex-col bg-slate-950 relative min-h-[460px]">
+    <!-- BOARD AREA -->
+    <div class="flex-1 flex flex-col bg-slate-950 relative min-h-[480px]">
       <!-- PRO TOOLBAR -->
-      <div class="bg-slate-900/95 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-        <!-- Drawing & Geometry Tools -->
+      <div class="bg-slate-900/95 border-b border-slate-800 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <!-- Tools -->
         <div class="flex items-center gap-1 flex-wrap">
-          <button onclick="setTool('pen')" id="tool-pen" title="Pen" class="tool-btn tool-active px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
-          <button onclick="setTool('highlighter')" id="tool-highlighter" title="Highlighter" class="tool-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-highlighter"></i></button>
-          <button onclick="setTool('eraser')" id="tool-eraser" title="Eraser" class="tool-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-eraser"></i></button>
+          <button onclick="setTool('pen')" id="tool-pen" title="Pen" class="tool-btn tool-active px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+          <button onclick="setTool('highlighter')" id="tool-highlighter" title="Highlighter" class="tool-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-highlighter"></i></button>
+          <button onclick="setTool('eraser')" id="tool-eraser" title="Eraser" class="tool-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-eraser"></i></button>
+          <button onclick="setTool('laser')" id="tool-laser" title="Laser Pointer" class="tool-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold text-red-400"><i class="fa-solid fa-bullseye"></i></button>
 
-          <span class="w-px h-5 bg-slate-700 mx-1"></span>
+          <span class="w-px h-5 bg-slate-700 mx-0.5"></span>
 
-          <button onclick="setTool('line')" id="tool-line" title="Straight Line" class="tool-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold">/</button>
-          <button onclick="setTool('arrow')" id="tool-arrow" title="Arrow" class="tool-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-arrow-right"></i></button>
-          <button onclick="setTool('rect')" id="tool-rect" title="Rectangle" class="tool-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-regular fa-square"></i></button>
-          <button onclick="setTool('circle')" id="tool-circle" title="Circle" class="tool-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-regular fa-circle"></i></button>
-          <button onclick="setTool('triangle')" id="tool-triangle" title="Triangle" class="tool-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold">△</button>
+          <button onclick="setTool('line')" id="tool-line" title="Line" class="tool-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold">/</button>
+          <button onclick="setTool('arrow')" id="tool-arrow" title="Arrow" class="tool-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-arrow-right"></i></button>
+          <button onclick="setTool('rect')" id="tool-rect" title="Rectangle" class="tool-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-regular fa-square"></i></button>
+          <button onclick="setTool('circle')" id="tool-circle" title="Circle" class="tool-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-regular fa-circle"></i></button>
+          <button onclick="setTool('triangle')" id="tool-triangle" title="Triangle" class="tool-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold">△</button>
 
-          <span class="w-px h-5 bg-slate-700 mx-1"></span>
+          <span class="w-px h-5 bg-slate-700 mx-0.5"></span>
 
-          <!-- Colors + Custom Picker -->
           <div class="flex items-center gap-1">
-            <button onclick="setColor('#ffffff')" class="w-5 h-5 rounded-full bg-white border border-slate-500" title="White"></button>
-            <button onclick="setColor('#facc15')" class="w-5 h-5 rounded-full bg-yellow-400 border border-slate-500" title="Yellow"></button>
-            <button onclick="setColor('#38bdf8')" class="w-5 h-5 rounded-full bg-sky-400 border border-slate-500" title="Sky Blue"></button>
-            <button onclick="setColor('#4ade80')" class="w-5 h-5 rounded-full bg-green-400 border border-slate-500" title="Green"></button>
-            <button onclick="setColor('#f87171')" class="w-5 h-5 rounded-full bg-red-400 border border-slate-500" title="Red"></button>
-            <button onclick="setColor('#fb923c')" class="w-5 h-5 rounded-full bg-orange-400 border border-slate-500" title="Orange"></button>
-            <button onclick="setColor('#e879f9')" class="w-5 h-5 rounded-full bg-fuchsia-400 border border-slate-500" title="Pink"></button>
-            <input type="color" id="customColor" value="#38bdf8" onchange="setColor(this.value)" title="Pick any color" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+            <button onclick="setColor('#ffffff')" class="w-4 h-4 rounded-full bg-white border border-slate-500"></button>
+            <button onclick="setColor('#facc15')" class="w-4 h-4 rounded-full bg-yellow-400 border border-slate-500"></button>
+            <button onclick="setColor('#38bdf8')" class="w-4 h-4 rounded-full bg-sky-400 border border-slate-500"></button>
+            <button onclick="setColor('#4ade80')" class="w-4 h-4 rounded-full bg-green-400 border border-slate-500"></button>
+            <button onclick="setColor('#f87171')" class="w-4 h-4 rounded-full bg-red-400 border border-slate-500"></button>
+            <button onclick="setColor('#fb923c')" class="w-4 h-4 rounded-full bg-orange-400 border border-slate-500"></button>
+            <button onclick="setColor('#e879f9')" class="w-4 h-4 rounded-full bg-fuchsia-400 border border-slate-500"></button>
+            <input type="color" id="customColor" value="#38bdf8" onchange="setColor(this.value)" title="All Colors" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0" />
           </div>
-
           <input id="brushSize" type="range" min="1" max="20" value="3" class="w-16 accent-blue-500 ml-1" title="Stroke Thickness" />
         </div>
 
-        <!-- Import PDF / Image & Board Controls -->
+        <!-- Import & Board Options -->
         <div class="flex items-center gap-1.5 flex-wrap">
           <label class="px-2.5 py-1.5 rounded-lg border border-indigo-500 bg-indigo-950/80 text-indigo-300 text-xs font-bold cursor-pointer hover:bg-indigo-900">
-            <i class="fa-solid fa-file-pdf mr-1"></i>Import PDF / Img
-            <input type="file" id="slideImportInput" accept="application/pdf,image/*" class="hidden" onchange="importFile(event)" />
+            <i class="fa-solid fa-file-import mr-1"></i>Import PDF / PPTX / Img
+            <input type="file" id="slideImportInput" accept="application/pdf,.pptx,image/*" class="hidden" onchange="importFile(event)" />
           </label>
-
-          <!-- PDF Page Navigation -->
-          <div id="pdfNav" class="hidden items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1 text-[11px] font-bold">
-            <button onclick="changePdfPage(-1)" class="px-1.5 hover:text-blue-400"><i class="fa-solid fa-chevron-left"></i></button>
-            <span id="pdfPageInfo">1/1</span>
-            <button onclick="changePdfPage(1)" class="px-1.5 hover:text-blue-400"><i class="fa-solid fa-chevron-right"></i></button>
-          </div>
-
-          <button onclick="toggleBoardBg()" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold hover:bg-slate-700" title="Switch Board Background">Board</button>
-          <button onclick="toggleGrid()" id="gridBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold hover:bg-slate-700" title="Toggle Math Grid">Grid</button>
-          <button onclick="undoBoard()" class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold hover:bg-slate-700" title="Undo"><i class="fa-solid fa-rotate-left"></i></button>
-          <button onclick="clearBoard()" class="px-2.5 py-1.5 rounded-lg border border-red-800 bg-red-950/60 text-red-300 text-xs font-bold hover:bg-red-900">Clear</button>
+          <button onclick="toggleBoardBg()" class="px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold hover:bg-slate-700" title="Board Color">BG</button>
+          <button onclick="toggleGrid()" id="gridBtn" class="px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold hover:bg-slate-700" title="Grid / Ruled">Grid</button>
+          <button onclick="undoBoard()" class="px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold hover:bg-slate-700" title="Undo"><i class="fa-solid fa-rotate-left"></i></button>
+          <button onclick="clearBoard()" class="px-2 py-1.5 rounded-lg border border-red-800 bg-red-950/60 text-red-300 text-xs font-bold hover:bg-red-900" title="Clear Page">Clear</button>
         </div>
       </div>
 
       <!-- CANVAS WRAPPER -->
       <div class="flex-1 relative overflow-hidden bg-slate-950" id="canvasWrap">
         <canvas id="boardCanvas" class="w-full h-full block"></canvas>
+        <div id="laserDot" class="hidden absolute"></div>
 
-        <!-- TEACHER CORNER CAM -->
-        <div id="pipCamWrap" class="hidden absolute bottom-4 right-4 w-40 h-28 rounded-2xl overflow-hidden border-2 border-blue-500 shadow-2xl bg-slate-900">
+        <!-- Teacher Corner Cam -->
+        <div id="pipCamWrap" class="hidden absolute bottom-14 right-4 w-40 h-28 rounded-2xl overflow-hidden border-2 border-blue-500 shadow-2xl bg-slate-900">
           <video id="teacherCam" autoplay muted playsinline class="w-full h-full object-cover"></video>
+        </div>
+
+        <!-- FLOATING MULTI-PAGE BAR (Bottom Center like Careerwill Smart Board) -->
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-900/95 border border-slate-700 rounded-2xl px-3 py-1.5 flex items-center gap-2 shadow-2xl text-xs font-bold">
+          <button onclick="prevPage()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700" title="Previous Page"><i class="fa-solid fa-chevron-left"></i></button>
+          <span id="pageIndicator" class="min-w-[64px] text-center text-blue-300">Page 1 / 1</span>
+          <button onclick="nextPage()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700" title="Next Page"><i class="fa-solid fa-chevron-right"></i></button>
+          <span class="w-px h-5 bg-slate-700"></span>
+          <button onclick="addNewPage()" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white"><i class="fa-solid fa-plus mr-1"></i>Add Page</button>
+          <button onclick="deleteCurrentPage()" class="px-2 py-1 rounded-lg bg-red-950/70 hover:bg-red-900 text-red-300 border border-red-800" title="Delete Page"><i class="fa-solid fa-trash"></i></button>
         </div>
       </div>
     </div>
 
-    <!-- CHAT -->
-    <aside class="w-full lg:w-80 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col max-h-[360px] lg:max-h-none">
-      <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
-        <h2 class="font-extrabold text-xs uppercase tracking-wider text-slate-300">Live Classroom Chat</h2>
+    <!-- RIGHT PANEL: CHAT -->
+    <aside class="w-full lg:w-72 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col max-h-[320px] lg:max-h-none">
+      <div class="p-3 border-b border-slate-800 flex items-center justify-between">
+        <h2 class="font-extrabold text-xs uppercase tracking-wider text-slate-300">Live Chat</h2>
         <span id="joinedCount" class="px-2 py-0.5 rounded-full bg-blue-900/60 text-blue-300 text-[10px] font-bold">0 joined</span>
       </div>
       <div id="chatBox" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs">
-        <p class="text-slate-500 text-center py-6">Start a live class to see student doubts here.</p>
+        <p class="text-slate-500 text-center py-6">Go Live to see student doubts here.</p>
       </div>
-      <form onsubmit="sendTeacherMsg(event)" class="p-3 border-t border-slate-800 flex gap-2">
-        <input id="teacherMsgInput" type="text" placeholder="Reply to students..." class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
-        <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Send</button>
+      <form onsubmit="sendTeacherMsg(event)" class="p-2.5 border-t border-slate-800 flex gap-2">
+        <input id="teacherMsgInput" type="text" placeholder="Reply..." class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+        <button type="submit" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Send</button>
       </form>
     </aside>
   </div>
@@ -172,9 +177,6 @@
     const defaultDB = { notice: 'Welcome to Education Hub!', razorpayKey: '', coupons: [], announcements: [], batches: [], students: [], liveSessions: [], notifications: [] };
     let currentSessionId = null, mediaStream = null, camOn = false, micOn = false;
     let mediaRecorder = null, recordedChunks = [], isRecording = false, camSnapTimer = null;
-
-    // PDF state
-    let pdfDoc = null, pdfPageNum = 1, pdfTotalPages = 0;
 
     function getData() { return JSON.parse(localStorage.getItem(KEY)) || defaultDB; }
     function saveData(d) { localStorage.setItem(KEY, JSON.stringify(d)); dbRef.set(d); }
@@ -207,7 +209,7 @@
       }
     }
 
-    // LIVE CAMERA SNAPSHOT SYNC
+    // CAMERA & MIC
     function startCamSnapshotSync() {
       stopCamSnapshotSync();
       const video = document.getElementById('teacherCam');
@@ -258,9 +260,9 @@
     function updateMediaUI() {
       const cBtn = document.getElementById('toggleCamBtn');
       const mBtn = document.getElementById('toggleMicBtn');
-      cBtn.innerHTML = camOn ? '<i class="fa-solid fa-video mr-1"></i>Cam: ON' : '<i class="fa-solid fa-video-slash mr-1"></i>Cam: OFF';
+      cBtn.innerHTML = camOn ? '<i class="fa-solid fa-video mr-1"></i>Cam' : '<i class="fa-solid fa-video-slash mr-1"></i>Cam';
       cBtn.className = `px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold shrink-0 ${camOn ? 'text-emerald-400' : 'text-red-400'}`;
-      mBtn.innerHTML = micOn ? '<i class="fa-solid fa-microphone mr-1"></i>Mic: ON' : '<i class="fa-solid fa-microphone-slash mr-1"></i>Mic: OFF';
+      mBtn.innerHTML = micOn ? '<i class="fa-solid fa-microphone mr-1"></i>Mic' : '<i class="fa-solid fa-microphone-slash mr-1"></i>Mic';
       mBtn.className = `px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold shrink-0 ${micOn ? 'text-emerald-400' : 'text-red-400'}`;
     }
 
@@ -288,7 +290,7 @@
       });
       saveData(d);
 
-      firebase.database().ref(`${KEY}_strokes/${sessionId}`).set({ bg: boardBg, bgImage: canvas.toDataURL('image/jpeg', 0.72), list: null });
+      syncFullFrame();
       document.getElementById('goLiveBtn').classList.add('hidden');
       document.getElementById('endLiveBtn').classList.remove('hidden');
       document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 live-pulse"></span> LIVE • ${subject}`;
@@ -305,24 +307,22 @@
         const batch = d.batches.find(b => b.id === s.batchId);
         if (batch) {
           if (!batch.materials) batch.materials = [];
-          const snapImg = canvas.toDataURL('image/jpeg', 0.65);
+          const snapImg = canvas.toDataURL('image/jpeg', 0.7);
           batch.materials.unshift({
             id: 'rec_' + Date.now(), type: 'class',
-            title: `${s.subject}: ${s.topic} (Live Recording)`,
+            title: `${s.subject}: ${s.topic} (Live Class)`,
             teacher: s.teacher, date: new Date().toLocaleDateString(),
             image: snapImg,
             url: s.youtubeStreamId ? `https://www.youtube.com/watch?v=${s.youtubeStreamId}` : snapImg
           });
         }
       }
-      saveData(d);
-      stopCamSnapshotSync();
-      currentSessionId = null;
+      saveData(d); stopCamSnapshotSync(); currentSessionId = null;
       document.getElementById('goLiveBtn').classList.remove('hidden');
       document.getElementById('endLiveBtn').classList.add('hidden');
       document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span> Offline`;
       if (isRecording) toggleRecording();
-      alert('Live Class save ho gayi (Recorded Classes folder mein add kar di gayi hai).');
+      alert('Class saved to Recorded Classes!');
     }
 
     function toggleRecording() {
@@ -338,29 +338,24 @@
           const a = document.createElement('a'); a.href = url; a.download = `class-${Date.now()}.webm`; a.click();
         };
         mediaRecorder.start(); isRecording = true;
-        btn.innerHTML = `<i class="fa-solid fa-stop text-red-500 mr-1"></i>Stop Rec`;
+        btn.innerHTML = `<i class="fa-solid fa-stop text-red-500 mr-1"></i>Stop`;
         btn.classList.add('border-red-500', 'text-red-400');
       } else {
         mediaRecorder.stop(); isRecording = false;
-        btn.innerHTML = `<i class="fa-solid fa-circle text-red-500 mr-1"></i>Record`;
+        btn.innerHTML = `<i class="fa-solid fa-circle text-red-500 mr-1"></i>Rec`;
         btn.classList.remove('border-red-500', 'text-red-400');
       }
     }
 
     function renderChat() {
-      const s = getData().liveSessions.find(x => x.sessionId === currentSessionId);
-      if (!s) return;
+      const s = getData().liveSessions.find(x => x.sessionId === currentSessionId); if (!s) return;
       document.getElementById('joinedCount').textContent = `${(s.participants || []).length} joined`;
       const box = document.getElementById('chatBox');
       box.innerHTML = (s.appComments || []).map(c => `
-        <div class="p-2.5 rounded-xl ${c.role === 'teacher' ? 'bg-blue-900/40 border border-blue-700/50' : 'bg-slate-800 border border-slate-700'}">
-          <div class="flex justify-between items-center mb-0.5">
-            <span class="font-bold ${c.role === 'teacher' ? 'text-blue-300' : 'text-emerald-400'}">${c.sender}</span>
-            <span class="text-[10px] text-slate-400">${c.time || ''}</span>
-          </div>
-          <p class="text-slate-100">${c.text}</p>
+        <div class="p-2 rounded-xl ${c.role === 'teacher' ? 'bg-blue-900/40 border border-blue-700/50' : 'bg-slate-800 border border-slate-700'}">
+          <b class="${c.role === 'teacher' ? 'text-blue-300' : 'text-emerald-400'}">${c.sender}:</b> ${c.text}
         </div>
-      `).join('') || `<p class="text-slate-500 text-center py-6">Waiting for student doubts...</p>`;
+      `).join('') || `<p class="text-slate-500 text-center py-6">Waiting for doubts...</p>`;
       box.scrollTop = box.scrollHeight;
     }
 
@@ -368,118 +363,188 @@
       e.preventDefault();
       const input = document.getElementById('teacherMsgInput');
       const txt = input.value.trim();
-      if (!txt || !currentSessionId) return alert('Pehle Go Live click karein.');
+      if (!txt || !currentSessionId) return;
       const d = getData();
       const s = d.liveSessions.find(x => x.sessionId === currentSessionId); if (!s) return;
-      s.appComments.push({
-        sender: document.getElementById('liveTeacher').value.trim() || 'Teacher',
-        role: 'teacher', text: txt,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      });
+      s.appComments.push({ sender: document.getElementById('liveTeacher').value.trim() || 'Teacher', role: 'teacher', text: txt, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
       saveData(d); input.value = ''; renderChat();
     }
 
-    // PRO WHITEBOARD (GEOMETRY + HIGH-DPI PDF + UNDO + GRID + ALL COLORS)
+    // MULTI-PAGE SMART BOARD ENGINE
     const canvas = document.getElementById('boardCanvas');
     const ctx = canvas.getContext('2d');
-    let drawing = false, tool = 'pen', color = '#ffffff', boardBg = '#090d16', showGrid = false;
+    const laserDot = document.getElementById('laserDot');
+    let pages = [{ dataUrl: null, bg: '#090d16', grid: false }];
+    let currentPageIdx = 0;
+    let drawing = false, tool = 'pen', color = '#ffffff';
     let startPt = null, lastNorm = null, snapshotBeforeShape = null, history = [];
 
-    function pushHistory() {
-      if (history.length > 25) history.shift();
-      history.push(canvas.toDataURL('image/png'));
+    function updatePageIndicator() {
+      document.getElementById('pageIndicator').textContent = `Page ${currentPageIdx + 1} / ${pages.length}`;
     }
 
-    function drawBackground() {
-      ctx.fillStyle = boardBg;
+    function saveCurrentPageData() {
+      pages[currentPageIdx].dataUrl = canvas.toDataURL('image/png');
+    }
+
+    function drawBackground(bg, grid) {
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      if (showGrid) {
+      if (grid) {
         ctx.save();
-        ctx.strokeStyle = boardBg === '#ffffff' ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.14)';
+        ctx.strokeStyle = bg === '#ffffff' ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.14)';
         ctx.lineWidth = 1;
-        const step = 36;
-        for (let x = 0; x < canvas.width; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
-        for (let y = 0; y < canvas.height; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+        for (let x = 0; x < canvas.width; x += 36) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+        for (let y = 0; y < canvas.height; y += 36) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
         ctx.restore();
       }
     }
 
+    function loadPage(idx) {
+      currentPageIdx = idx;
+      const p = pages[currentPageIdx];
+      drawBackground(p.bg, p.grid);
+      history = [];
+      if (p.dataUrl) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          pushHistory();
+          syncFullFrame();
+        };
+        img.src = p.dataUrl;
+      } else {
+        pushHistory();
+        syncFullFrame();
+      }
+      updatePageIndicator();
+    }
+
+    function addNewPage() {
+      saveCurrentPageData();
+      const curBg = pages[currentPageIdx].bg;
+      pages.push({ dataUrl: null, bg: curBg, grid: pages[currentPageIdx].grid });
+      loadPage(pages.length - 1);
+    }
+    function prevPage() {
+      if (currentPageIdx <= 0) return;
+      saveCurrentPageData();
+      loadPage(currentPageIdx - 1);
+    }
+    function nextPage() {
+      if (currentPageIdx >= pages.length - 1) return;
+      saveCurrentPageData();
+      loadPage(currentPageIdx + 1);
+    }
+    function deleteCurrentPage() {
+      if (pages.length <= 1) return clearBoard();
+      pages.splice(currentPageIdx, 1);
+      loadPage(Math.max(0, currentPageIdx - 1));
+    }
+
     function resizeCanvas() {
       const wrap = document.getElementById('canvasWrap');
-      const prev = history.length ? history[history.length - 1] : null;
+      if (canvas.width && canvas.height) saveCurrentPageData();
       canvas.width = wrap.clientWidth;
       canvas.height = wrap.clientHeight;
-      drawBackground();
-      if (prev) {
-        const img = new Image();
-        img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        img.src = prev;
-      }
+      loadPage(currentPageIdx);
     }
     window.addEventListener('resize', resizeCanvas);
 
-    // HIGH-QUALITY DIRECT PDF & IMAGE IMPORT
-    async function importFile(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (file.type === 'application/pdf') {
-        const arr = await file.arrayBuffer();
-        pdfDoc = await pdfjsLib.getDocument({ data: arr }).promise;
-        pdfTotalPages = pdfDoc.numPages;
-        pdfPageNum = 1;
-        document.getElementById('pdfNav').classList.remove('hidden');
-        document.getElementById('pdfNav').classList.add('flex');
-        renderPdfPage(pdfPageNum);
-      } else if (file.type.startsWith('image/')) {
-        pdfDoc = null;
-        document.getElementById('pdfNav').classList.add('hidden');
-        const reader = new FileReader();
-        reader.onload = () => renderImageToBoard(reader.result);
-        reader.readAsDataURL(file);
-      }
-      e.target.value = '';
-    }
-
-    async function renderPdfPage(num) {
-      if (!pdfDoc) return;
-      document.getElementById('pdfPageInfo').textContent = `${num}/${pdfTotalPages}`;
-      const page = await pdfDoc.getPage(num);
-      // High-DPI render (scale 2.5 for crisp text & diagrams)
-      const viewport = page.getViewport({ scale: 2.5 });
-      const off = document.createElement('canvas');
-      off.width = viewport.width; off.height = viewport.height;
-      await page.render({ canvasContext: off.getContext('2d'), viewport }).promise;
-      renderImageToBoard(off.toDataURL('image/jpeg', 0.92));
-    }
-
-    function changePdfPage(delta) {
-      if (!pdfDoc) return;
-      const next = pdfPageNum + delta;
-      if (next >= 1 && next <= pdfTotalPages) { pdfPageNum = next; renderPdfPage(pdfPageNum); }
-    }
-
-    function renderImageToBoard(dataUrl) {
-      const img = new Image();
-      img.onload = () => {
-        drawBackground();
-        const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
-        const w = img.width * scale, h = img.height * scale;
-        ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-        pushHistory();
-        syncFullFrame();
-      };
-      img.src = dataUrl;
+    function pushHistory() {
+      if (history.length > 20) history.shift();
+      history.push(canvas.toDataURL('image/png'));
     }
 
     function syncFullFrame() {
       if (!currentSessionId) return;
       firebase.database().ref(`${KEY}_strokes/${currentSessionId}`).set({
-        bg: boardBg,
+        bg: pages[currentPageIdx].bg,
         bgImage: canvas.toDataURL('image/jpeg', 0.8),
         list: null
       });
     }
 
+    // DIRECT PDF, PPTX & IMAGE IMPORT -> CREATES PAGES AUTOMATICALLY
+    async function importFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      saveCurrentPageData();
+
+      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        const arr = await file.arrayBuffer();
+        const pdfDoc = await pdfjsLib.getDocument({ data: arr }).promise;
+        for (let i = 1; i <= pdfDoc.numPages; i++) {
+          const page = await pdfDoc.getPage(i);
+          const vp = page.getViewport({ scale: 2.2 });
+          const off = document.createElement('canvas'); off.width = vp.width; off.height = vp.height;
+          await page.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
+          const imgUrl = off.toDataURL('image/jpeg', 0.9);
+          pages.push({ dataUrl: await fitImageToBoard(imgUrl), bg: '#090d16', grid: false });
+        }
+        loadPage(pages.length - pdfDoc.numPages);
+      } else if (file.name.toLowerCase().endsWith('.pptx')) {
+        const zip = await JSZip.loadAsync(file);
+        const slideFiles = Object.keys(zip.files).filter(k => k.startsWith('ppt/slides/slide') && k.endsWith('.xml')).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        for (const sf of slideFiles) {
+          const xml = await zip.files[sf].async('string');
+          const matches = [...xml.matchAll(/<a:t>(.*?)<\/a:t>/g)].map(m => m[1]);
+          pages.push({ dataUrl: renderTextSlide(matches.join(' ')), bg: '#0f172a', grid: false });
+        }
+        const mediaFiles = Object.keys(zip.files).filter(k => k.startsWith('ppt/media/') && /\.(png|jpg|jpeg)$/i.test(k));
+        for (const mf of mediaFiles) {
+          const b64 = await zip.files[mf].async('base64');
+          const ext = mf.split('.').pop();
+          pages.push({ dataUrl: await fitImageToBoard(`data:image/${ext};base64,${b64}`), bg: '#090d16', grid: false });
+        }
+        if (slideFiles.length || mediaFiles.length) loadPage(pages.length - (slideFiles.length + mediaFiles.length));
+        else alert('PPTX mein readable slides nahi mile. Best quality ke liye PPTX ko PDF mein export karke import karein.');
+      } else if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = async () => {
+          pages.push({ dataUrl: await fitImageToBoard(reader.result), bg: '#090d16', grid: false });
+          loadPage(pages.length - 1);
+        };
+        reader.readAsDataURL(file);
+      }
+      e.target.value = '';
+    }
+
+    function fitImageToBoard(src) {
+      return new Promise(res => {
+        const img = new Image();
+        img.onload = () => {
+          const off = document.createElement('canvas'); off.width = canvas.width; off.height = canvas.height;
+          const octx = off.getContext('2d');
+          octx.fillStyle = '#090d16'; octx.fillRect(0, 0, off.width, off.height);
+          const s = Math.min(off.width / img.width, off.height / img.height);
+          const w = img.width * s, h = img.height * s;
+          octx.drawImage(img, (off.width - w) / 2, (off.height - h) / 2, w, h);
+          res(off.toDataURL('image/png'));
+        };
+        img.src = src;
+      });
+    }
+
+    function renderTextSlide(text) {
+      const off = document.createElement('canvas'); off.width = canvas.width; off.height = canvas.height;
+      const octx = off.getContext('2d');
+      octx.fillStyle = '#0f172a'; octx.fillRect(0, 0, off.width, off.height);
+      octx.fillStyle = '#f8fafc'; octx.font = 'bold 26px Inter, sans-serif';
+      const words = (text || 'Slide').split(' ');
+      let line = '', y = 90;
+      for (const w of words) {
+        const test = line + w + ' ';
+        if (octx.measureText(test).width > off.width - 100) {
+          octx.fillText(line, 50, y); line = w + ' '; y += 38;
+        } else line = test;
+      }
+      octx.fillText(line, 50, y);
+      return off.toDataURL('image/png');
+    }
+
+    // DRAWING & GEOMETRY
+    const isShapeTool = () => ['line', 'arrow', 'rect', 'circle', 'triangle'].includes(tool);
     function getPt(e) {
       const rect = canvas.getBoundingClientRect();
       const cx = e.touches ? e.touches[0].clientX : e.clientX;
@@ -487,69 +552,48 @@
       return { x: cx - rect.left, y: cy - rect.top, nx: (cx - rect.left) / rect.width, ny: (cy - rect.top) / rect.height };
     }
 
-    function drawShape(targetCtx, t, p1, p2, strokeColor, lw) {
-      targetCtx.save();
-      targetCtx.strokeStyle = strokeColor;
-      targetCtx.lineWidth = lw;
-      targetCtx.lineCap = 'round';
-      targetCtx.lineJoin = 'round';
-      targetCtx.beginPath();
-      if (t === 'line') {
-        targetCtx.moveTo(p1.x, p1.y); targetCtx.lineTo(p2.x, p2.y);
-      } else if (t === 'arrow') {
-        const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
-        const head = Math.max(12, lw * 4);
-        targetCtx.moveTo(p1.x, p1.y); targetCtx.lineTo(p2.x, p2.y);
-        targetCtx.lineTo(p2.x - head * Math.cos(angle - Math.PI / 6), p2.y - head * Math.sin(angle - Math.PI / 6));
-        targetCtx.moveTo(p2.x, p2.y);
-        targetCtx.lineTo(p2.x - head * Math.cos(angle + Math.PI / 6), p2.y - head * Math.sin(angle + Math.PI / 6));
-      } else if (t === 'rect') {
-        targetCtx.strokeRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
-      } else if (t === 'circle') {
-        const r = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-        targetCtx.arc(p1.x, p1.y, r, 0, Math.PI * 2);
-      } else if (t === 'triangle') {
-        const midX = (p1.x + p2.x) / 2;
-        targetCtx.moveTo(midX, p1.y); targetCtx.lineTo(p2.x, p2.y); targetCtx.lineTo(p1.x, p2.y); targetCtx.closePath();
-      }
-      targetCtx.stroke();
-      targetCtx.restore();
+    function drawShape(tctx, t, p1, p2, col, lw) {
+      tctx.save(); tctx.strokeStyle = col; tctx.lineWidth = lw; tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+      tctx.beginPath();
+      if (t === 'line') { tctx.moveTo(p1.x, p1.y); tctx.lineTo(p2.x, p2.y); }
+      else if (t === 'arrow') {
+        const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x), h = Math.max(12, lw * 4);
+        tctx.moveTo(p1.x, p1.y); tctx.lineTo(p2.x, p2.y);
+        tctx.lineTo(p2.x - h * Math.cos(ang - Math.PI / 6), p2.y - h * Math.sin(ang - Math.PI / 6));
+        tctx.moveTo(p2.x, p2.y);
+        tctx.lineTo(p2.x - h * Math.cos(ang + Math.PI / 6), p2.y - h * Math.sin(ang + Math.PI / 6));
+      } else if (t === 'rect') tctx.strokeRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+      else if (t === 'circle') tctx.arc(p1.x, p1.y, Math.hypot(p2.x - p1.x, p2.y - p1.y), 0, Math.PI * 2);
+      else if (t === 'triangle') { tctx.moveTo((p1.x + p2.x) / 2, p1.y); tctx.lineTo(p2.x, p2.y); tctx.lineTo(p1.x, p2.y); tctx.closePath(); }
+      tctx.stroke(); tctx.restore();
     }
 
-    const isShapeTool = () => ['line', 'arrow', 'rect', 'circle', 'triangle'].includes(tool);
-
     function startDraw(e) {
-      drawing = true;
       const p = getPt(e);
-      startPt = p;
-      lastNorm = { x: p.nx, y: p.ny };
-      if (isShapeTool()) {
-        snapshotBeforeShape = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.strokeStyle = tool === 'eraser' ? boardBg : color;
+      if (tool === 'laser') { laserDot.style.left = p.x + 'px'; laserDot.style.top = p.y + 'px'; laserDot.classList.remove('hidden'); return; }
+      drawing = true; startPt = p; lastNorm = { x: p.nx, y: p.ny };
+      if (isShapeTool()) snapshotBeforeShape = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      else {
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = tool === 'eraser' ? pages[currentPageIdx].bg : color;
         ctx.globalAlpha = tool === 'highlighter' ? 0.35 : 1;
         ctx.lineWidth = Number(document.getElementById('brushSize').value) * (tool === 'eraser' ? 4 : (tool === 'highlighter' ? 5 : 1));
       }
     }
 
     function draw(e) {
+      const p = getPt(e);
+      if (tool === 'laser') { laserDot.style.left = p.x + 'px'; laserDot.style.top = p.y + 'px'; return; }
       if (!drawing) return;
       e.preventDefault();
-      const p = getPt(e);
       const lw = Number(document.getElementById('brushSize').value);
-      if (isShapeTool()) {
-        ctx.putImageData(snapshotBeforeShape, 0, 0);
-        drawShape(ctx, tool, startPt, p, color, lw);
-      } else {
-        ctx.lineTo(p.x, p.y);
-        ctx.stroke();
+      if (isShapeTool()) { ctx.putImageData(snapshotBeforeShape, 0, 0); drawShape(ctx, tool, startPt, p, color, lw); }
+      else {
+        ctx.lineTo(p.x, p.y); ctx.stroke();
         if (currentSessionId && lastNorm) {
           firebase.database().ref(`${KEY}_strokes/${currentSessionId}/list`).push({
             x1: lastNorm.x, y1: lastNorm.y, x2: p.nx, y2: p.ny,
-            c: tool === 'eraser' ? boardBg : color,
+            c: tool === 'eraser' ? pages[currentPageIdx].bg : color,
             w: lw * (tool === 'eraser' ? 4 : (tool === 'highlighter' ? 5 : 1)),
             a: tool === 'highlighter' ? 0.35 : 1
           });
@@ -559,10 +603,10 @@
     }
 
     function endDraw() {
+      if (tool === 'laser') { laserDot.classList.add('hidden'); return; }
       if (!drawing) return;
-      drawing = false;
-      ctx.globalAlpha = 1;
-      pushHistory();
+      drawing = false; ctx.globalAlpha = 1;
+      saveCurrentPageData(); pushHistory();
       if (isShapeTool()) syncFullFrame();
       lastNorm = null; startPt = null; snapshotBeforeShape = null;
     }
@@ -577,35 +621,35 @@
 
     function setTool(t) {
       tool = t;
+      laserDot.classList.add('hidden');
       document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('tool-active'));
       document.getElementById('tool-' + t).classList.add('tool-active');
     }
     function setColor(c) { color = c; document.getElementById('customColor').value = c; if (tool === 'eraser') setTool('pen'); }
     function toggleGrid() {
-      showGrid = !showGrid;
-      document.getElementById('gridBtn').classList.toggle('tool-active', showGrid);
+      pages[currentPageIdx].grid = !pages[currentPageIdx].grid;
+      document.getElementById('gridBtn').classList.toggle('tool-active', pages[currentPageIdx].grid);
       clearBoard();
     }
     function clearBoard() {
-      drawBackground();
-      pushHistory();
-      syncFullFrame();
+      drawBackground(pages[currentPageIdx].bg, pages[currentPageIdx].grid);
+      saveCurrentPageData(); pushHistory(); syncFullFrame();
     }
     function undoBoard() {
       if (history.length <= 1) return clearBoard();
       history.pop();
       const img = new Image();
-      img.onload = () => { drawBackground(); ctx.drawImage(img, 0, 0, canvas.width, canvas.height); syncFullFrame(); };
+      img.onload = () => { drawBackground(pages[currentPageIdx].bg, pages[currentPageIdx].grid); ctx.drawImage(img, 0, 0, canvas.width, canvas.height); saveCurrentPageData(); syncFullFrame(); };
       img.src = history[history.length - 1];
     }
     function toggleBoardBg() {
-      boardBg = boardBg === '#090d16' ? '#14532d' : (boardBg === '#14532d' ? '#ffffff' : '#090d16');
-      color = boardBg === '#ffffff' ? '#0f172a' : '#ffffff';
+      const b = pages[currentPageIdx].bg;
+      pages[currentPageIdx].bg = b === '#090d16' ? '#14532d' : (b === '#14532d' ? '#ffffff' : '#090d16');
+      color = pages[currentPageIdx].bg === '#ffffff' ? '#0f172a' : '#ffffff';
       clearBoard();
     }
 
     resizeCanvas();
-    pushHistory();
     populateBatches();
   </script>
 </body>
