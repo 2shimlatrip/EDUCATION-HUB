@@ -8,7 +8,6 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <!-- PeerJS for Direct Live Audio to Student App (No YouTube/OBS Needed) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
@@ -127,7 +126,7 @@
         <canvas id="boardCanvas" class="w-full h-full block"></canvas>
         <div id="laserDot" class="hidden absolute"></div>
 
-        <!-- Teacher Corner Cam -->
+        <!-- Teacher Corner Cam (MUTED locally so no echo) -->
         <div id="pipCamWrap" class="hidden absolute bottom-14 right-4 w-40 h-28 rounded-2xl overflow-hidden border-2 border-blue-500 shadow-2xl bg-slate-900">
           <video id="teacherCam" autoplay muted playsinline class="w-full h-full object-cover"></video>
         </div>
@@ -182,7 +181,6 @@
     let mediaRecorder = null, recordedChunks = [], isRecording = false, camSnapTimer = null;
     let audioCtx = null, micAnalyser = null, micRaf = null, ytCleanOn = false;
 
-    // PeerJS Live Audio Broadcaster
     let audioPeer = null;
     let activeAudioCalls = {};
 
@@ -226,7 +224,7 @@
       }
     }
 
-    // LIVE MIC METER
+    // LIVE MIC METER (strictly disconnected from speakers to prevent echo)
     function startMicMeter(stream) {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -246,22 +244,28 @@
       } catch {}
     }
 
-    // WEBRTC DIRECT AUDIO BROADCAST (To every joined student in real-time!)
+    // ONE-WAY WEBRTC AUDIO BROADCASTER WITH GOOGLE STUN SERVERS
     function initAudioBroadcaster(sessionId) {
       if (audioPeer) { try { audioPeer.destroy(); } catch {} }
       const peerId = 'eduhub_' + sessionId;
-      audioPeer = new Peer(peerId);
-      audioPeer.on('open', () => {
-        console.log('Audio broadcaster ready:', peerId);
+      audioPeer = new Peer(peerId, {
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        }
       });
-      // When a student pings their peerId via Firebase, call them with teacher's audio!
+      audioPeer.on('open', () => {
+        console.log('Teacher audio ready:', peerId);
+        pushMicToWaitingStudents();
+      });
       firebase.database().ref(`${KEY}_audio_listeners/${sessionId}`).on('child_added', (snap) => {
         const studentPeerId = snap.val();
         if (!studentPeerId || activeAudioCalls[studentPeerId]) return;
         if (mediaStream && mediaStream.getAudioTracks().length) {
           const audioOnly = new MediaStream(mediaStream.getAudioTracks());
-          const call = audioPeer.call(studentPeerId, audioOnly);
-          activeAudioCalls[studentPeerId] = call;
+          activeAudioCalls[studentPeerId] = audioPeer.call(studentPeerId, audioOnly);
         }
       });
     }
@@ -275,7 +279,6 @@
       if (audioPeer) { try { audioPeer.destroy(); } catch {} audioPeer = null; }
     }
 
-    // Push live mic track to students who joined earlier when teacher turns Mic ON mid-class
     function pushMicToWaitingStudents() {
       if (!currentSessionId || !audioPeer || !mediaStream || !mediaStream.getAudioTracks().length) return;
       const audioOnly = new MediaStream(mediaStream.getAudioTracks());
@@ -364,16 +367,13 @@
       const batch = d.batches.find(b => b.id === batchId);
       if (!batch) return alert('Batch nahi mila.');
 
-      // Auto-request mic quietly if not already on (so voice works immediately on app)
       if (!micOn && (!mediaStream || !mediaStream.getAudioTracks().length)) {
         try {
           const aStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
           if (!mediaStream) mediaStream = new MediaStream();
           aStream.getAudioTracks().forEach(t => mediaStream.addTrack(t));
           micOn = true; startMicMeter(aStream); updateMediaUI();
-        } catch {
-          // Allow live even if teacher skips mic
-        }
+        } catch {}
       }
 
       const sessionId = 'live_' + Date.now();
