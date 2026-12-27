@@ -132,12 +132,10 @@
         <canvas id="boardCanvas" class="w-full h-full block"></canvas>
         <div id="laserDot" class="hidden absolute"></div>
 
-        <!-- Teacher Corner Cam (MUTED locally so no echo) -->
         <div id="pipCamWrap" class="hidden absolute bottom-14 right-4 w-40 h-28 rounded-2xl overflow-hidden border-2 border-blue-500 shadow-2xl bg-slate-900">
           <video id="teacherCam" autoplay muted playsinline class="w-full h-full object-cover"></video>
         </div>
 
-        <!-- FLOATING MULTI-PAGE BAR -->
         <div class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-900/95 border border-slate-700 rounded-2xl px-3 py-1.5 flex items-center gap-2 shadow-2xl text-xs font-bold">
           <button onclick="prevPage()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700"><i class="fa-solid fa-chevron-left"></i></button>
           <span id="pageIndicator" class="min-w-[64px] text-center text-blue-300">Page 1 / 1</span>
@@ -186,9 +184,7 @@
     let currentSessionId = null, mediaStream = null, camOn = false, micOn = false;
     let mediaRecorder = null, recordedChunks = [], isRecording = false, camSnapTimer = null;
     let audioCtx = null, micAnalyser = null, micRaf = null, ytCleanOn = false;
-
-    let audioPeer = null;
-    let activeAudioCalls = {};
+    let audioPeer = null, activeAudioCalls = {}, frameSyncTimer = null;
 
     function getData() { return JSON.parse(localStorage.getItem(KEY)) || defaultDB; }
     function saveData(d) { localStorage.setItem(KEY, JSON.stringify(d)); dbRef.set(d); }
@@ -232,7 +228,6 @@
       }
     }
 
-    // LIVE MIC METER
     function startMicMeter(stream) {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -252,7 +247,6 @@
       } catch {}
     }
 
-    // ONE-WAY WEBRTC AUDIO BROADCASTER WITH GOOGLE STUN SERVERS
     function initAudioBroadcaster(sessionId) {
       if (audioPeer) { try { audioPeer.destroy(); } catch {} }
       const peerId = 'eduhub_' + sessionId;
@@ -264,9 +258,7 @@
           ]
         }
       });
-      audioPeer.on('open', () => {
-        pushMicToWaitingStudents();
-      });
+      audioPeer.on('open', () => { pushMicToWaitingStudents(); });
       firebase.database().ref(`${KEY}_audio_listeners/${sessionId}`).on('child_added', (snap) => {
         const studentPeerId = snap.val();
         if (!studentPeerId || activeAudioCalls[studentPeerId]) return;
@@ -297,7 +289,6 @@
       });
     }
 
-    // CAMERA & MIC
     function startCamSnapshotSync() {
       stopCamSnapshotSync();
       const video = document.getElementById('teacherCam');
@@ -368,7 +359,6 @@
       }
     }
 
-    // GO LIVE WITH SCHEDULED TEACHER PIN
     async function goLiveWithTeacherPin() {
       const pin = document.getElementById('teacherPinInput').value.trim();
       if (!pin) return alert('Master Admin se mila 6-digit Teacher PIN daalein!');
@@ -395,7 +385,6 @@
       renderChat();
     }
 
-    // MANUAL GO LIVE
     async function startLiveBroadcast() {
       const batchId = document.getElementById('liveBatch').value;
       const subject = document.getElementById('liveSubject').value.trim() || 'General';
@@ -438,7 +427,7 @@
         const batch = d.batches.find(b => b.id === s.batchId);
         if (batch) {
           if (!batch.materials) batch.materials = [];
-          const snapImg = canvas.toDataURL('image/jpeg', 0.7);
+          const snapImg = canvas.toDataURL('image/jpeg', 0.8);
           batch.materials.unshift({
             id: 'rec_' + Date.now(), sessionId: s.sessionId, type: 'class',
             title: `${s.subject}: ${s.topic}`,
@@ -453,7 +442,7 @@
       document.getElementById('endLiveBtn').classList.add('hidden');
       document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span> Offline`;
       if (isRecording) toggleRecording();
-      alert('Class khatam hui aur Recorded Classes folder mein save ho gayi! Master Admin wahan YouTube link paste kar sakta hai.');
+      alert('Class khatam hui aur Recorded Classes folder mein save ho gayi!');
     }
 
     function toggleRecording() {
@@ -501,7 +490,7 @@
       saveData(d); input.value = ''; renderChat();
     }
 
-    // MULTI-PAGE SMART BOARD ENGINE
+    // PRO MULTI-PAGE SMART BOARD ENGINE (HIGH QUALITY SYNC)
     const canvas = document.getElementById('boardCanvas');
     const ctx = canvas.getContext('2d');
     const laserDot = document.getElementById('laserDot');
@@ -551,9 +540,18 @@
     window.addEventListener('resize', resizeCanvas);
 
     function pushHistory() { if (history.length > 20) history.shift(); history.push(canvas.toDataURL('image/png')); }
+
     function syncFullFrame() {
       if (!currentSessionId) return;
-      firebase.database().ref(`${KEY}_strokes/${currentSessionId}`).set({ bg: pages[currentPageIdx].bg, bgImage: canvas.toDataURL('image/jpeg', 0.8), list: null });
+      clearTimeout(frameSyncTimer);
+      frameSyncTimer = setTimeout(() => {
+        const hqFrame = canvas.toDataURL('image/jpeg', 0.92);
+        firebase.database().ref(`${KEY}_strokes/${currentSessionId}`).update({
+          bg: pages[currentPageIdx].bg,
+          bgImage: hqFrame,
+          updatedAt: Date.now()
+        });
+      }, 60);
     }
 
     async function importFile(e) {
@@ -563,10 +561,10 @@
         const pdfDoc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
         for (let i = 1; i <= pdfDoc.numPages; i++) {
           const page = await pdfDoc.getPage(i);
-          const vp = page.getViewport({ scale: 2.2 });
+          const vp = page.getViewport({ scale: 2.5 });
           const off = document.createElement('canvas'); off.width = vp.width; off.height = vp.height;
           await page.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
-          pages.push({ dataUrl: await fitImageToBoard(off.toDataURL('image/jpeg', 0.9)), bg: '#090d16', grid: false });
+          pages.push({ dataUrl: await fitImageToBoard(off.toDataURL('image/jpeg', 0.95)), bg: '#090d16', grid: false });
         }
         loadPage(pages.length - pdfDoc.numPages);
       } else if (file.name.toLowerCase().endsWith('.pptx')) {
@@ -683,8 +681,7 @@
       if (tool === 'laser') { laserDot.classList.add('hidden'); return; }
       if (!drawing) return;
       drawing = false; ctx.globalAlpha = 1;
-      saveCurrentPageData(); pushHistory();
-      if (isShapeTool()) syncFullFrame();
+      saveCurrentPageData(); pushHistory(); syncFullFrame();
       lastNorm = null; startPt = null; snapshotBeforeShape = null;
     }
 
