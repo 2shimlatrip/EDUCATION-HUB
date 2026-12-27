@@ -39,7 +39,7 @@
 
     <div class="flex items-center gap-1.5 overflow-x-auto">
       <button onclick="toggleYtCleanMode()" id="ytCleanBtn" title="OBS YouTube Clean Mode" class="px-2.5 py-1.5 rounded-lg bg-red-950/70 border border-red-600 text-red-300 text-[11px] font-bold shrink-0 hover:bg-red-900">
-        <i class="fa-brands fa-youtube mr-1"></i>OBS Mode
+        <i class="fa-brands fa-youtube mr-1"></i>Clean Mode
       </button>
       <button onclick="toggleCamera()" id="toggleCamBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-red-400 shrink-0 hover:bg-slate-700">
         <i class="fa-solid fa-video-slash mr-1"></i>Cam
@@ -67,10 +67,11 @@
     <span class="font-extrabold text-amber-300"><i class="fa-solid fa-key mr-1"></i>Scheduled Class PIN:</span>
     <input id="teacherPinInput" type="text" placeholder="Enter 6-digit PIN from Admin" class="bg-slate-800 border border-amber-500/60 rounded-lg px-3 py-1.5 text-amber-200 font-bold w-56 focus:outline-none" />
     <button onclick="goLiveWithTeacherPin()" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold">Verify PIN & Go Live</button>
+    <span id="ytBridgeStatus" class="ml-auto text-[11px] font-bold text-slate-400"></span>
   </div>
 
-  <!-- MANUAL SESSION SETUP BAR -->
-  <div id="setupBar" class="bg-slate-900 border-b border-slate-800 px-3 sm:px-5 py-2 grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+  <!-- SESSION SETUP BAR (With Optional YouTube Stream Key for Direct Cloud Live) -->
+  <div id="setupBar" class="bg-slate-900 border-b border-slate-800 px-3 sm:px-5 py-2 grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs">
     <select id="liveBatch" onchange="onBatchSelect()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600">
       <option value="">Select Batch...</option>
     </select>
@@ -78,7 +79,8 @@
     <input id="liveTopic" type="text" placeholder="Topic (Algebra)" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
     <input id="liveTeacher" type="text" placeholder="Teacher Name" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
     <input id="teacherPicUrl" type="text" placeholder="Teacher Pic URL" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
-    <input id="ytStreamId" type="text" placeholder="YouTube Live ID (Optional)" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+    <input id="ytStreamId" type="text" placeholder="YT Live Video ID (Optional)" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600" />
+    <input id="ytStreamKey" type="password" placeholder="YT Stream Key (Direct Live)" class="bg-slate-800 border border-red-600/70 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-red-600" />
   </div>
 
   <!-- WORKSPACE -->
@@ -167,6 +169,8 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
     const KEY = 'edu_hub_pro_v5';
+    const YT_RELAY_WSS = 'wss://eduhub-yt-relay.onrender.com';
+
     const firebaseConfig = {
       apiKey: "AIzaSyDtYE6lDqE6GUTP3f0409-yxMXrAKpvIfM",
       authDomain: "education-hub-a1cd9.firebaseapp.com",
@@ -185,6 +189,7 @@
     let mediaRecorder = null, recordedChunks = [], isRecording = false, camSnapTimer = null;
     let audioCtx = null, micAnalyser = null, micRaf = null, ytCleanOn = false;
     let audioPeer = null, activeAudioCalls = {}, frameSyncTimer = null;
+    let ytWs = null, ytRecorder = null;
 
     function getData() { return JSON.parse(localStorage.getItem(KEY)) || defaultDB; }
     function saveData(d) { localStorage.setItem(KEY, JSON.stringify(d)); dbRef.set(d); }
@@ -226,6 +231,55 @@
       if (b && b.teachers && b.teachers.length && !document.getElementById('liveTeacher').value) {
         document.getElementById('liveTeacher').value = b.teachers[0];
       }
+    }
+
+    // DIRECT CLOUD YOUTUBE RELAY BRIDGE (Render WSS)
+    function startDirectYouTubeBridge() {
+      const key = (document.getElementById('ytStreamKey')?.value || '').trim();
+      const statusEl = document.getElementById('ytBridgeStatus');
+      if (!key) {
+        if (statusEl) statusEl.textContent = '';
+        return;
+      }
+      if (statusEl) statusEl.innerHTML = '<span class="text-amber-400">Connecting to YouTube...</span>';
+
+      ytWs = new WebSocket(`${YT_RELAY_WSS}?key=${encodeURIComponent(key)}`);
+      ytWs.onopen = () => {
+        const boardStream = canvas.captureStream(30);
+        if (mediaStream && mediaStream.getAudioTracks().length) {
+          boardStream.addTrack(mediaStream.getAudioTracks()[0]);
+        }
+        const mime = MediaRecorder.isTypeSupported('video/webm; codecs=h264,opus')
+          ? 'video/webm; codecs=h264,opus'
+          : 'video/webm';
+        ytRecorder = new MediaRecorder(boardStream, { mimeType: mime });
+        ytRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0 && ytWs && ytWs.readyState === WebSocket.OPEN) {
+            ytWs.send(e.data);
+          }
+        };
+        ytRecorder.start(250);
+        if (statusEl) statusEl.innerHTML = '<span class="text-red-400"><i class="fa-brands fa-youtube mr-1"></i>YT Live Connected</span>';
+      };
+      ytWs.onerror = () => {
+        if (statusEl) statusEl.innerHTML = '<span class="text-amber-400">YT Relay unavailable (App Live OK)</span>';
+      };
+      ytWs.onclose = () => {
+        if (statusEl && ytRecorder) statusEl.textContent = '';
+      };
+    }
+
+    function stopDirectYouTubeBridge() {
+      if (ytRecorder && ytRecorder.state !== 'inactive') {
+        try { ytRecorder.stop(); } catch {}
+      }
+      ytRecorder = null;
+      if (ytWs) {
+        try { ytWs.close(); } catch {}
+        ytWs = null;
+      }
+      const statusEl = document.getElementById('ytBridgeStatus');
+      if (statusEl) statusEl.textContent = '';
     }
 
     function startMicMeter(stream) {
@@ -379,6 +433,8 @@
       await ensureMicStarted();
       initAudioBroadcaster(s.sessionId);
       syncFullFrame();
+      startDirectYouTubeBridge();
+
       document.getElementById('goLiveBtn').classList.add('hidden');
       document.getElementById('endLiveBtn').classList.remove('hidden');
       document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 live-pulse"></span> LIVE • ${s.subject}`;
@@ -410,6 +466,8 @@
 
       initAudioBroadcaster(sessionId);
       syncFullFrame();
+      startDirectYouTubeBridge();
+
       document.getElementById('goLiveBtn').classList.add('hidden');
       document.getElementById('endLiveBtn').classList.remove('hidden');
       document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 live-pulse"></span> LIVE • ${subject}`;
@@ -419,6 +477,7 @@
 
     function endLiveBroadcast() {
       if (!currentSessionId) return;
+      stopDirectYouTubeBridge();
       stopAudioBroadcaster();
       const d = getData();
       const s = d.liveSessions.find(x => x.sessionId === currentSessionId);
@@ -490,7 +549,7 @@
       saveData(d); input.value = ''; renderChat();
     }
 
-    // PRO MULTI-PAGE SMART BOARD ENGINE (HIGH QUALITY SYNC)
+    // PRO MULTI-PAGE SMART BOARD ENGINE
     const canvas = document.getElementById('boardCanvas');
     const ctx = canvas.getContext('2d');
     const laserDot = document.getElementById('laserDot');
