@@ -55,7 +55,7 @@
       <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800"><div class="text-slate-400">Students</div><div id="statStudents" class="text-2xl font-extrabold text-emerald-400 mt-1">0</div></div>
     </div>
 
-    <!-- 1. SCHEDULE & LIVE CLASSES (With Teacher PIN & Inline YT Link) -->
+    <!-- 1. SCHEDULE & LIVE CLASSES -->
     <section id="view-live" class="admin-view space-y-5">
       <div class="bg-slate-900 p-5 rounded-3xl border border-slate-800 space-y-3">
         <h2 class="font-extrabold text-sm"><i class="fa-solid fa-clock text-amber-400 mr-1.5"></i>Schedule Live Class (Generates Teacher-Only PIN)</h2>
@@ -164,6 +164,23 @@
     </section>
   </main>
 
+  <!-- EDIT RECORDED CLASS / MATERIAL MODAL -->
+  <div id="editMatModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 w-full max-w-md rounded-3xl p-6 border border-slate-700 space-y-3 text-xs">
+      <div class="flex justify-between items-center">
+        <h3 class="font-extrabold text-sm">Edit Class / Material</h3>
+        <button onclick="closeEditMaterial()" class="text-slate-400 hover:text-white text-lg">×</button>
+      </div>
+      <input id="emBatchId" type="hidden" />
+      <input id="emMatId" type="hidden" />
+      <input id="emTitle" type="text" placeholder="Class Title" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+      <input id="emTeacher" type="text" placeholder="Teacher Name" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+      <input id="emUrl" type="text" placeholder="Video / YouTube / PDF Link" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+      <input id="emImage" type="text" placeholder="Thumbnail Image URL" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+      <button onclick="saveEditMaterial()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Save Changes</button>
+    </div>
+  </div>
+
   <script>
     const KEY = 'edu_hub_pro_v5';
     const firebaseConfig = {
@@ -213,7 +230,6 @@
       document.getElementById('tab-' + t).classList.add('tab-active');
     }
 
-    // SCHEDULE CLASS WITH UNIQUE 6-DIGIT TEACHER PIN
     function scheduleClass() {
       const batchId = document.getElementById('schBatchId').value;
       const subject = document.getElementById('schSubject').value.trim();
@@ -243,7 +259,6 @@
       render();
     }
 
-    // INLINE YOUTUBE LINK SAVE (No new popup, updates both session & batch Recorded Classes)
     function saveInlineVideoUrl(sessionId) {
       const input = document.getElementById('yt_in_' + sessionId);
       const url = (input.value || '').trim();
@@ -255,22 +270,18 @@
       const batch = d.batches.find(b => b.id === s.batchId);
       if (batch) {
         const existing = (batch.materials || []).find(m => m.sessionId === sessionId);
-        if (existing) {
-          existing.url = url;
-        } else {
+        if (existing) existing.url = url;
+        else {
           batch.materials.unshift({
-            id: 'mat_' + Date.now(),
-            sessionId,
-            type: 'class',
-            title: `${s.subject}: ${s.topic}`,
-            teacher: s.teacher,
+            id: 'mat_' + Date.now(), sessionId, type: 'class',
+            title: `${s.subject}: ${s.topic}`, teacher: s.teacher,
             date: s.scheduledAt || new Date().toLocaleDateString(),
             url, image: ''
           });
         }
       }
       saveData(d);
-      alert('Video link save ho gaya! Ab students ko Recorded Classes mein clean player (with speed control) mein dikhega.');
+      alert('Video link save ho gaya! Students ab ise custom branded player mein dekh sakte hain.');
       render();
     }
 
@@ -295,7 +306,6 @@
       saveData(d); render();
     }
 
-    // UPI SETTINGS & UTR APPROVAL
     function saveUpiSettings() {
       const d = getData();
       d.upiId = document.getElementById('upiIdInput').value.trim();
@@ -306,8 +316,7 @@
 
     function approvePayment(reqId) {
       const d = getData();
-      const r = d.paymentRequests.find(x => x.id === reqId);
-      if (!r) return;
+      const r = d.paymentRequests.find(x => x.id === reqId); if (!r) return;
       r.status = 'APPROVED';
       let st = d.students.find(s => s.email === r.email);
       if (!st) { st = { name: r.name, email: r.email, enrolled: [] }; d.students.push(st); }
@@ -325,7 +334,6 @@
       saveData(d); render();
     }
 
-    // BATCHES & MATERIALS
     function createBatch() {
       const name = document.getElementById('bName').value.trim();
       if (!name) return alert('Batch name daalein!');
@@ -370,7 +378,31 @@
       saveData(d); render();
     }
 
-    // STUDENTS
+    function openEditMaterial(batchId, matId) {
+      const b = getData().batches.find(x => x.id === batchId); if (!b) return;
+      const m = (b.materials || []).find(x => x.id === matId); if (!m) return;
+      document.getElementById('emBatchId').value = batchId;
+      document.getElementById('emMatId').value = matId;
+      document.getElementById('emTitle').value = m.title || '';
+      document.getElementById('emTeacher').value = m.teacher || '';
+      document.getElementById('emUrl').value = m.url || '';
+      document.getElementById('emImage').value = m.image || '';
+      document.getElementById('editMatModal').classList.remove('hidden');
+    }
+    function closeEditMaterial() { document.getElementById('editMatModal').classList.add('hidden'); }
+    function saveEditMaterial() {
+      const batchId = document.getElementById('emBatchId').value;
+      const matId = document.getElementById('emMatId').value;
+      const d = getData();
+      const b = d.batches.find(x => x.id === batchId); if (!b) return;
+      const m = (b.materials || []).find(x => x.id === matId); if (!m) return;
+      m.title = document.getElementById('emTitle').value.trim() || m.title;
+      m.teacher = document.getElementById('emTeacher').value.trim() || m.teacher;
+      m.url = document.getElementById('emUrl').value.trim();
+      m.image = document.getElementById('emImage').value.trim();
+      saveData(d); closeEditMaterial(); render();
+    }
+
     function manualEnroll() {
       const name = document.getElementById('stName').value.trim();
       const email = document.getElementById('stEmail').value.trim().toLowerCase();
@@ -388,7 +420,6 @@
       saveData(d); render();
     }
 
-    // ANNOUNCEMENTS
     function saveNotice() { const d = getData(); d.notice = document.getElementById('noticeInput').value.trim(); saveData(d); alert('Notice updated!'); }
     function addAnnouncement() {
       const title = document.getElementById('annTitle').value.trim(), body = document.getElementById('annBody').value.trim();
@@ -416,7 +447,6 @@
       const opts = d.batches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
       ['schBatchId','mBatchId','stBatchId'].forEach(id => document.getElementById(id).innerHTML = opts || `<option value="">No batches</option>`);
 
-      // Live & Scheduled Classes with INLINE YOUTUBE LINK PASTE
       document.getElementById('liveSessionsList').innerHTML = d.liveSessions.map(s => `
         <div class="bg-slate-900 p-4 rounded-2xl border ${s.status === 'LIVE' ? 'border-red-500' : (s.status === 'SCHEDULED' ? 'border-amber-500/70' : 'border-slate-800')} space-y-3 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -430,7 +460,6 @@
               <button onclick="deleteLiveSession('${s.sessionId}')" class="px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white font-bold">Delete</button>
             </div>
           </div>
-          <!-- INLINE PASTE VIDEO LINK (No Popup!) -->
           <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-800">
             <input id="yt_in_${s.sessionId}" type="text" value="${s.youtubeUrl || ''}" placeholder="Paste YouTube / Video Link directly here..." class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white" />
             <button onclick="saveInlineVideoUrl('${s.sessionId}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shrink-0">Save Video Link</button>
@@ -438,7 +467,6 @@
         </div>
       `).join('') || `<p class="text-center text-slate-500 text-sm py-8">No classes scheduled yet.</p>`;
 
-      // Batches List
       document.getElementById('batchesList').innerHTML = d.batches.map(b => `
         <div class="bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden">
           <div class="p-4 bg-slate-800/60 flex items-center justify-between border-b border-slate-800">
@@ -447,16 +475,18 @@
           </div>
           <div class="p-4 space-y-2">
             ${(b.materials || []).map(m => `
-              <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-800/70 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-800/70 text-xs">
                 <div class="min-w-0 flex-1"><span class="px-1.5 py-0.5 rounded bg-slate-700 text-[10px] uppercase mr-1">${m.type}</span><b>${m.title}</b></div>
-                <button onclick="deleteMaterial('${b.id}','${m.id}')" class="px-2.5 py-1 rounded-lg bg-red-600/20 text-red-400 font-bold">Delete</button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="openEditMaterial('${b.id}','${m.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 font-bold"><i class="fa-solid fa-pen mr-1"></i>Edit</button>
+                  <button onclick="deleteMaterial('${b.id}','${m.id}')" class="px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white font-bold">Delete</button>
+                </div>
               </div>
             `).join('') || `<p class="text-xs text-slate-500">No items yet.</p>`}
           </div>
         </div>
       `).join('');
 
-      // Payment Requests
       document.getElementById('paymentRequestsList').innerHTML = d.paymentRequests.map(r => `
         <div class="bg-slate-900 p-4 rounded-2xl border ${r.status === 'PENDING' ? 'border-amber-500/70' : 'border-slate-800'} flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
@@ -472,7 +502,6 @@
         </div>
       `).join('') || `<p class="text-center text-slate-500 text-sm py-8">No payment requests yet.</p>`;
 
-      // Students
       document.getElementById('studentsList').innerHTML = d.students.map(st => `
         <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2">
           <div><div class="font-extrabold">${st.name}</div><div class="text-slate-400">${st.email}</div></div>
@@ -482,7 +511,6 @@
         </div>
       `).join('');
 
-      // Announcements
       document.getElementById('annList').innerHTML = d.announcements.map((a, i) => `
         <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 flex items-center justify-between text-xs">
           <div><b>${a.title}</b><p class="text-slate-400">${a.body}</p></div>
