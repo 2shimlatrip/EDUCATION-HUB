@@ -62,7 +62,14 @@
     </div>
   </header>
 
-  <!-- SESSION SETUP BAR -->
+  <!-- TEACHER PIN QUICK-LAUNCH BAR -->
+  <div id="pinBar" class="bg-amber-500/10 border-b border-amber-500/30 px-3 sm:px-5 py-2 flex flex-wrap items-center gap-2 text-xs">
+    <span class="font-extrabold text-amber-300"><i class="fa-solid fa-key mr-1"></i>Scheduled Class PIN:</span>
+    <input id="teacherPinInput" type="text" placeholder="Enter 6-digit PIN from Admin" class="bg-slate-800 border border-amber-500/60 rounded-lg px-3 py-1.5 text-amber-200 font-bold w-56 focus:outline-none" />
+    <button onclick="goLiveWithTeacherPin()" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold">Verify PIN & Go Live</button>
+  </div>
+
+  <!-- MANUAL SESSION SETUP BAR -->
   <div id="setupBar" class="bg-slate-900 border-b border-slate-800 px-3 sm:px-5 py-2 grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
     <select id="liveBatch" onchange="onBatchSelect()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-600">
       <option value="">Select Batch...</option>
@@ -78,7 +85,6 @@
   <div class="flex-1 flex flex-col lg:flex-row min-h-0">
     <!-- BOARD AREA -->
     <div class="flex-1 flex flex-col bg-slate-950 relative min-h-[480px]">
-      <!-- PRO TOOLBAR -->
       <div id="boardToolbar" class="bg-slate-900/95 border-b border-slate-800 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-1 flex-wrap">
           <button onclick="setTool('pen')" id="tool-pen" title="Pen" class="tool-btn tool-active px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
@@ -176,7 +182,7 @@
     firebase.initializeApp(firebaseConfig);
     const dbRef = firebase.database().ref(KEY);
 
-    const defaultDB = { notice: 'Welcome to Education Hub!', razorpayKey: '', coupons: [], announcements: [], batches: [], students: [], liveSessions: [], notifications: [] };
+    const defaultDB = { notice: 'Welcome to Education Hub!', upiId: '', upiName: 'Education Hub', coupons: [], announcements: [], batches: [], students: [], liveSessions: [], paymentRequests: [] };
     let currentSessionId = null, mediaStream = null, camOn = false, micOn = false;
     let mediaRecorder = null, recordedChunks = [], isRecording = false, camSnapTimer = null;
     let audioCtx = null, micAnalyser = null, micRaf = null, ytCleanOn = false;
@@ -193,7 +199,8 @@
         const normalized = {
           ...defaultDB, ...cloud,
           batches: (cloud.batches || []).map(b => ({ ...b, teachers: b.teachers || ['Main Teacher'], materials: b.materials || [] })),
-          liveSessions: (cloud.liveSessions || []).map(s => ({ ...s, participants: s.participants || [], appComments: s.appComments || [] }))
+          liveSessions: (cloud.liveSessions || []).map(s => ({ ...s, participants: s.participants || [], appComments: s.appComments || [] })),
+          paymentRequests: cloud.paymentRequests || []
         };
         localStorage.setItem(KEY, JSON.stringify(normalized));
         populateBatches();
@@ -203,6 +210,7 @@
 
     function toggleYtCleanMode() {
       ytCleanOn = !ytCleanOn;
+      document.getElementById('pinBar').classList.toggle('hidden', ytCleanOn);
       document.getElementById('setupBar').classList.toggle('hidden', ytCleanOn);
       document.getElementById('chatAside').classList.toggle('hidden', ytCleanOn);
       document.getElementById('ytCleanBtn').classList.toggle('bg-red-600', ytCleanOn);
@@ -224,7 +232,7 @@
       }
     }
 
-    // LIVE MIC METER (strictly disconnected from speakers to prevent echo)
+    // LIVE MIC METER
     function startMicMeter(stream) {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -257,7 +265,6 @@
         }
       });
       audioPeer.on('open', () => {
-        console.log('Teacher audio ready:', peerId);
         pushMicToWaitingStudents();
       });
       firebase.database().ref(`${KEY}_audio_listeners/${sessionId}`).on('child_added', (snap) => {
@@ -271,9 +278,7 @@
     }
 
     function stopAudioBroadcaster() {
-      if (currentSessionId) {
-        firebase.database().ref(`${KEY}_audio_listeners/${currentSessionId}`).off();
-      }
+      if (currentSessionId) firebase.database().ref(`${KEY}_audio_listeners/${currentSessionId}`).off();
       Object.values(activeAudioCalls).forEach(c => { try { c.close(); } catch {} });
       activeAudioCalls = {};
       if (audioPeer) { try { audioPeer.destroy(); } catch {} audioPeer = null; }
@@ -331,10 +336,8 @@
           const aStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
           if (!mediaStream) mediaStream = new MediaStream();
           aStream.getAudioTracks().forEach(t => mediaStream.addTrack(t));
-          micOn = true;
-          startMicMeter(aStream);
-          pushMicToWaitingStudents();
-        } catch { return alert('Mic permission allow karein taaki students ko aapki aawaz sunai de.'); }
+          micOn = true; startMicMeter(aStream); pushMicToWaitingStudents();
+        } catch { return alert('Mic permission allow karein.'); }
       } else {
         micOn = !micOn;
         mediaStream.getAudioTracks().forEach(t => t.enabled = micOn);
@@ -354,19 +357,7 @@
       mBtn.classList.toggle('text-red-400', !micOn);
     }
 
-    async function startLiveBroadcast() {
-      const batchId = document.getElementById('liveBatch').value;
-      const subject = document.getElementById('liveSubject').value.trim() || 'General';
-      const topic = document.getElementById('liveTopic').value.trim() || 'Live Class';
-      const teacher = document.getElementById('liveTeacher').value.trim() || 'Main Teacher';
-      const teacherPic = document.getElementById('teacherPicUrl').value.trim();
-      const ytStreamId = document.getElementById('ytStreamId').value.trim();
-
-      if (!batchId) return alert('Pehle upar se ek Batch select karein!');
-      const d = getData();
-      const batch = d.batches.find(b => b.id === batchId);
-      if (!batch) return alert('Batch nahi mila.');
-
+    async function ensureMicStarted() {
       if (!micOn && (!mediaStream || !mediaStream.getAudioTracks().length)) {
         try {
           const aStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
@@ -375,12 +366,53 @@
           micOn = true; startMicMeter(aStream); updateMediaUI();
         } catch {}
       }
+    }
 
+    // GO LIVE WITH SCHEDULED TEACHER PIN
+    async function goLiveWithTeacherPin() {
+      const pin = document.getElementById('teacherPinInput').value.trim();
+      if (!pin) return alert('Master Admin se mila 6-digit Teacher PIN daalein!');
+      const d = getData();
+      const s = d.liveSessions.find(x => x.teacherPin === pin && x.status === 'SCHEDULED');
+      if (!s) return alert('Galat PIN ya yeh class already live/ended hai.');
+
+      s.status = 'LIVE';
+      s.audioPeerId = 'eduhub_' + s.sessionId;
+      saveData(d);
+
+      currentSessionId = s.sessionId;
+      document.getElementById('liveBatch').value = s.batchId;
+      document.getElementById('liveSubject').value = s.subject;
+      document.getElementById('liveTopic').value = s.topic;
+      document.getElementById('liveTeacher').value = s.teacher;
+
+      await ensureMicStarted();
+      initAudioBroadcaster(s.sessionId);
+      syncFullFrame();
+      document.getElementById('goLiveBtn').classList.add('hidden');
+      document.getElementById('endLiveBtn').classList.remove('hidden');
+      document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 live-pulse"></span> LIVE • ${s.subject}`;
+      renderChat();
+    }
+
+    // MANUAL GO LIVE
+    async function startLiveBroadcast() {
+      const batchId = document.getElementById('liveBatch').value;
+      const subject = document.getElementById('liveSubject').value.trim() || 'General';
+      const topic = document.getElementById('liveTopic').value.trim() || 'Live Class';
+      const teacher = document.getElementById('liveTeacher').value.trim() || 'Main Teacher';
+      const teacherPic = document.getElementById('teacherPicUrl').value.trim();
+      const ytStreamId = document.getElementById('ytStreamId').value.trim();
+
+      if (!batchId) return alert('Pehle ek Batch select karein ya upar 6-digit Teacher PIN daalein!');
+      const d = getData();
+      const batch = d.batches.find(b => b.id === batchId); if (!batch) return alert('Batch nahi mila.');
+
+      await ensureMicStarted();
       const sessionId = 'live_' + Date.now();
       currentSessionId = sessionId;
       d.liveSessions.unshift({
-        sessionId, classroomId: 'ROOM-' + Math.floor(1000 + Math.random() * 9000),
-        batchId, batchName: batch.name, subject, topic, teacher, teacherPic,
+        sessionId, batchId, batchName: batch.name, subject, topic, teacher, teacherPic,
         youtubeStreamId: ytStreamId, audioPeerId: 'eduhub_' + sessionId, status: 'LIVE',
         startedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         participants: [], appComments: []
@@ -408,8 +440,8 @@
           if (!batch.materials) batch.materials = [];
           const snapImg = canvas.toDataURL('image/jpeg', 0.7);
           batch.materials.unshift({
-            id: 'rec_' + Date.now(), type: 'class',
-            title: `${s.subject}: ${s.topic} (Live Class)`,
+            id: 'rec_' + Date.now(), sessionId: s.sessionId, type: 'class',
+            title: `${s.subject}: ${s.topic}`,
             teacher: s.teacher, date: new Date().toLocaleDateString(),
             image: snapImg,
             url: s.youtubeStreamId ? `https://www.youtube.com/watch?v=${s.youtubeStreamId}` : snapImg
@@ -421,7 +453,7 @@
       document.getElementById('endLiveBtn').classList.add('hidden');
       document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span> Offline`;
       if (isRecording) toggleRecording();
-      alert('Class saved to Recorded Classes!');
+      alert('Class khatam hui aur Recorded Classes folder mein save ho gayi! Master Admin wahan YouTube link paste kar sakta hai.');
     }
 
     function toggleRecording() {
