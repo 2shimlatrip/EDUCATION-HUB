@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.eduhub.app",
+        "sha256_cert_fingerprints": ["DE:92:FA:E7:39:18:29:73:FF:02:0C:08:66:0B:96:BB:55:A2:9B:53:C3:4B:70:7B:1C:A4:FC:66:F1:1D:DD:FA"]
+      }
+    }]
