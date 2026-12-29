@@ -23,6 +23,14 @@
     .hide-scroll::-webkit-scrollbar { display: none; }
     #classroomView { height: 100dvh; width: 100vw; }
   </style>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js");
+    }
+  </script>
+  </head>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
 <!-- ===== AI TEACHER FREE TRIAL BATCH (₹0) ===== -->
