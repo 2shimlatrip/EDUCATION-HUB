@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Education Hub - AI Live Class (₹0 Trial)</title>
+  <title>Education Hub - AI Live Class (Auto-Start)</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
@@ -16,7 +16,7 @@
     .avatar-emoji { font-size: 64px; }
     .badge { padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 700; background: #334155; color: #fff; margin: 10px 0; display: inline-block; }
     .badge.live { background: #e11d48; }
-    .start-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #10b981; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
+    .audio-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #10b981; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
     .board-panel { width: 72%; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
     .whiteboard { flex: 1; background: #0f172a; border: 2px solid #1e293b; border-radius: 14px; padding: 26px; overflow-y: auto; }
     #boardTitle { margin: 0 0 14px; color: #38bdf8; font-size: 24px; }
@@ -32,25 +32,25 @@
   <div class="layout">
     <div class="teacher-panel">
       <div style="width:100%; text-align:center;">
-        <div class="avatar-box" id="avatarBox">
+        <div class="avatar-box">
           <img src="teacher-indian-attire.png" alt="AI Teacher" onerror="this.remove(); document.getElementById('fallbackAvatar').style.display='flex';" />
           <div id="fallbackAvatar" style="display:none; flex-direction:column; align-items:center;">
             <div class="avatar-emoji">👨‍🏫</div>
             <div style="font-size:13px; color:#94a3b8; font-weight:600;">AI Teacher • Hinglish</div>
           </div>
         </div>
-        <div id="topicLabel" style="margin-top:12px; font-size:14px; color:#94a3b8;">Topic: Waiting...</div>
+        <div id="topicLabel" style="margin-top:12px; font-size:14px; color:#94a3b8;">Checking schedule...</div>
       </div>
       <div style="width:100%; text-align:center;">
-        <div id="liveBadge" class="badge">OFFLINE</div>
-        <button class="start-btn" onclick="startAIClass()">Start Live Class (Audio On)</button>
+        <div id="liveBadge" class="badge">WAITING</div>
+        <button id="audioBtn" class="audio-btn" onclick="unlockAudio()">Unmute AI Teacher Voice</button>
       </div>
     </div>
 
     <div class="board-panel">
       <div class="whiteboard">
-        <h2 id="boardTitle">Ready to begin class...</h2>
-        <pre id="boardText">Start Live Class button par click karein taaki audio aur whiteboard sync ho sake.</pre>
+        <h2 id="boardTitle">Waiting for class time...</h2>
+        <pre id="boardText">Jaise hi scheduled time hoga, AI Teacher apne aap class shuru kar dega.</pre>
       </div>
 
       <div class="doubt-bar">
@@ -78,8 +78,24 @@
     const db = firebase.firestore();
 
     let currentClass = null;
+    let audioUnlocked = false;
+    let classStarted = false;
+    let checkTimer = null;
+
+    function unlockAudio() {
+      audioUnlocked = true;
+      document.getElementById("audioBtn").innerText = "Audio ON ✓";
+      document.getElementById("audioBtn").style.background = "#334155";
+      // Silent ping to unlock browser speech engine
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+    }
 
     function speakHinglish(text, onEnd) {
+      if (!audioUnlocked) {
+        // Audio locked ho toh reading time ke hisab se next step par badhega
+        setTimeout(() => onEnd && onEnd(), Math.max(4000, text.length * 55));
+        return;
+      }
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = "hi-IN";
@@ -99,15 +115,11 @@
       }, 30);
     }
 
-    async function startAIClass() {
-      const doc = await db.collection("ai_classes").doc("current_trial").get();
-      if (!doc.exists) {
-        alert("Pehle ai-master.html se class schedule karein!");
-        return;
-      }
+    function startLectureAuto() {
+      if (classStarted || !currentClass) return;
+      classStarted = true;
+      if (checkTimer) clearInterval(checkTimer);
 
-      currentClass = doc.data();
-      document.getElementById("topicLabel").innerText = "Topic: " + currentClass.topic;
       const badge = document.getElementById("liveBadge");
       badge.innerText = "LIVE • LECTURE";
       badge.classList.add("live");
@@ -126,9 +138,34 @@
         typeOnBoard(step.boardText);
         speakHinglish(step.speech, () => setTimeout(playStep, 700));
       }
-
       playStep();
     }
+
+    // Real-time listener: class ready hote hi countdown aur auto-start
+    db.collection("ai_classes").doc("current_trial").onSnapshot((doc) => {
+      if (!doc.exists || doc.data().status !== "READY") {
+        document.getElementById("topicLabel").innerText = "No AI class scheduled yet.";
+        return;
+      }
+      currentClass = doc.data();
+      document.getElementById("topicLabel").innerText = "Topic: " + currentClass.topic;
+
+      if (classStarted) return;
+      if (checkTimer) clearInterval(checkTimer);
+
+      checkTimer = setInterval(() => {
+        const diffSec = Math.ceil((currentClass.scheduledAt - Date.now()) / 1000);
+        if (diffSec <= 0) {
+          startLectureAuto();
+        } else {
+          const m = Math.floor(diffSec / 60);
+          const s = diffSec % 60;
+          document.getElementById("liveBadge").innerText = `STARTS IN ${m}m ${s}s`;
+          document.getElementById("boardTitle").innerText = currentClass.topic;
+          document.getElementById("boardText").innerText = "Class apne aap shuru ho jayegi. Awaz sunne ke liye 'Unmute AI Teacher Voice' par click kar dein.";
+        }
+      }, 1000);
+    });
 
     async function sendDoubt() {
       const input = document.getElementById("doubtInput");
