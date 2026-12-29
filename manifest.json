@@ -1,6 +1,7 @@
 {
   "name": "Education Hub",
   "short_name": "EduHub",
+  "description": "Online learning platform with live classes, AI Teacher, notes, and competitive exam preparation.",
   "start_url": "./student.html",
   "display": "standalone",
   "background_color": "#0f172a",
