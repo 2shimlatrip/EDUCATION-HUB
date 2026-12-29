@@ -25,7 +25,46 @@
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
+<!-- ===== AI TEACHER FREE TRIAL BATCH (₹0) ===== -->
+<div id="aiTrialBatchBox" style="max-width:1100px; margin:16px auto; padding:0 14px; font-family:system-ui,sans-serif;">
+  <div style="background:linear-gradient(135deg,#0f172a,#1e293b); border:1.5px solid #10b981; border-radius:14px; padding:18px; color:#f8fafc; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; box-shadow:0 8px 24px rgba(0,0,0,0.25);">
+    <div style="display:flex; align-items:center; gap:14px;">
+      <div style="width:56px; height:56px; border-radius:12px; background:#022c22; border:1px solid #10b981; display:flex; align-items:center; justify-content:center; font-size:28px;">👨‍🏫</div>
+      <div>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+          <span style="background:#10b981; color:#022c22; font-size:11px; font-weight:800; padding:2px 8px; border-radius:20px;">AI TEACHER • LIVE</span>
+          <span style="color:#34d399; font-weight:800; font-size:13px;">₹0 FREE TRIAL</span>
+        </div>
+        <div id="aiTrialBatchTitle" style="font-size:18px; font-weight:700;">SSC CGL / CPO Foundation (Hinglish)</div>
+        <div id="aiTrialTopicText" style="font-size:13px; color:#cbd5e1; margin-top:2px;">Live Class Schedule check ho raha hai...</div>
+      </div>
+    </div>
+    <a href="ai-live.html" style="background:#e11d48; color:#fff; padding:11px 20px; border-radius:10px; text-decoration:none; font-weight:700; font-size:14px; white-space:nowrap;">Join AI Live Class &rarr;</a>
+  </div>
+</div>
 
+<script>
+  (function () {
+    const checkAI = setInterval(() => {
+      if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length) {
+        clearInterval(checkAI);
+        firebase.firestore().collection("ai_classes").doc("current_trial")
+          .onSnapshot((doc) => {
+            const titleEl = document.getElementById("aiTrialBatchTitle");
+            const topicEl = document.getElementById("aiTrialTopicText");
+            if (doc.exists && doc.data().status === "READY") {
+              const d = doc.data();
+              titleEl.innerText = d.batch || "SSC CGL / CPO Foundation (Hinglish)";
+              topicEl.innerText = "Topic: " + (d.topic || "Upcoming Trial Class");
+            } else {
+              topicEl.innerText = "Next 10-min Hinglish trial jald schedule hoga";
+            }
+          });
+      }
+    }, 500);
+  })();
+</script>
+<!-- ===== END AI TEACHER FREE TRIAL BATCH ===== -->
   <!-- HIDDEN AUDIO ELEMENT FOR ONE-WAY TEACHER VOICE -->
   <audio id="liveTeacherAudio" autoplay playsinline></audio>
 
