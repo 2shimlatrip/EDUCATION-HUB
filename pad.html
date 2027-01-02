@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EduHub Mobile Touch Pad</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; background: #0f172a; font-family: system-ui, sans-serif; height: 100dvh; }
+    canvas { touch-action: none; display: block; }
+    .active-btn { background: #2563eb !important; color: #fff !important; border-color: #60a5fa !important; }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen">
+
+  <!-- TOP MOBILE TOOLBAR -->
+  <div class="bg-slate-900 border-b border-slate-800 px-2 py-2 flex items-center justify-between gap-1 text-xs text-white shrink-0">
+    <div class="flex items-center gap-1 overflow-x-auto">
+      <button onclick="setTool('pen')" id="m-pen" class="mtool active-btn px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 font-bold"><i class="fa-solid fa-pen"></i></button>
+      <button onclick="setTool('eraser')" id="m-eraser" class="mtool px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 font-bold"><i class="fa-solid fa-eraser"></i></button>
+      <button onclick="setTool('text')" id="m-text" class="mtool px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 font-extrabold">T</button>
+      <button onclick="setTool('pan')" id="m-pan" class="mtool px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 font-bold"><i class="fa-solid fa-hand"></i></button>
+      <input type="color" id="mColor" value="#0f172a" class="w-7 h-7 rounded bg-transparent border-0 ml-1" />
+    </div>
+
+    <div class="flex items-center gap-1 shrink-0">
+      <button onclick="changeZoom(-0.3)" class="px-2 py-1.5 rounded-lg bg-slate-800 font-bold">-</button>
+      <span id="zTxt" class="text-[11px] font-bold text-emerald-400 w-9 text-center">100%</span>
+      <button onclick="changeZoom(0.3)" class="px-2 py-1.5 rounded-lg bg-slate-800 font-bold">+</button>
+    </div>
+  </div>
+
+  <!-- ZOOMABLE CANVAS AREA (16:9 Ratio matching Laptop Board) -->
+  <div id="wrap" class="flex-1 bg-slate-950 overflow-hidden relative flex items-center justify-center">
+    <div id="stage" class="relative origin-center shadow-2xl" style="width: 100%; aspect-ratio: 16/9;">
+      <canvas id="padCanvas" width="1280" height="720" class="w-full h-full bg-white"></canvas>
+    </div>
+  </div>
+
+  <!-- BOTTOM STATUS -->
+  <div class="bg-slate-900 border-t border-slate-800 px-3 py-1.5 flex items-center justify-between text-[11px] text-slate-300 shrink-0">
+    <span id="connStatus"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1"></span>Sync Connected</span>
+    <span id="sidLabel" class="font-mono text-blue-300"></span>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const padId = params.get('pad') || 'default_pad';
+    document.getElementById('sidLabel').textContent = 'ID: ' + padId;
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDtYE6lDqE6GUTP3f0409-yxMXrAKpvIfM",
+      authDomain: "education-hub-a1cd9.firebaseapp.com",
+      databaseURL: "https://education-hub-a1cd9-default-rtdb.firebaseio.com",
+      projectId: "education-hub-a1cd9",
+      storageBucket: "education-hub-a1cd9.firebasestorage.app",
+      messagingSenderId: "243255083632",
+      appId: "1:243255083632:web:89ff230cc03346fb10aab5"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const padRef = firebase.database().ref(`edu_hub_mobile_pad/${padId}`);
+
+    const canvas = document.getElementById('padCanvas');
+    const ctx = canvas.getContext('2d');
+    const stage = document.getElementById('stage');
+
+    let tool = 'pen', drawing = false, lastPt = null;
+    let zoom = 1, panX = 0, panY = 0, isPanning = false, panStart = null;
+
+    // Laptop board ki current slide background sync karke dikhayega
+    padRef.child('bgFrame').on('value', (snap) => {
+      const url = snap.val();
+      if (!url) return;
+      const img = new Image();
+      img.onload = () => { ctx.drawImage(img, 0, 0, canvas.width, canvas.height); };
+      img.src = url;
+    });
+
+    function setTool(t) {
+      tool = t;
+      document.querySelectorAll('.mtool').forEach(b => b.classList.remove('active-btn'));
+      document.getElementById('m-' + t).classList.add('active-btn');
+    }
+
+    function applyTransform() {
+      stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+      document.getElementById('zTxt').textContent = Math.round(zoom * 100) + '%';
+    }
+    function changeZoom(d) {
+      zoom = Math.min(4, Math.max(0.8, Number((zoom + d).toFixed(2))));
+      applyTransform();
+    }
+
+    function getPt(e) {
+      const rect = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return {
+        x: (t.clientX - rect.left) * (canvas.width / rect.width),
+        y: (t.clientY - rect.top) * (canvas.height / rect.height),
+        nx: (t.clientX - rect.left) / rect.width,
+        ny: (t.clientY - rect.top) / rect.height,
+        rawX: t.clientX, rawY: t.clientY
+      };
+    }
+
+    function start(e) {
+      const p = getPt(e);
+      if (tool === 'pan') { isPanning = true; panStart = { x: p.rawX - panX, y: p.rawY - panY }; return; }
+      if (tool === 'text') {
+        const txt = prompt('Board par type karne ke liye text likhein:');
+        if (txt) {
+          const col = document.getElementById('mColor').value;
+          ctx.fillStyle = col; ctx.font = 'bold 34px sans-serif';
+          ctx.fillText(txt, p.x, p.y);
+          padRef.child('events').push({ type: 'text', nx: p.nx, ny: p.ny, text: txt, color: col, ts: Date.now() });
+        }
+        return;
+      }
+      drawing = true; lastPt = p;
+    }
+
+    function move(e) {
+      const p = getPt(e);
+      if (isPanning && panStart) { panX = p.rawX - panStart.x; panY = p.rawY - panStart.y; applyTransform(); return; }
+      if (!drawing || !lastPt) return;
+      e.preventDefault();
+      const col = tool === 'eraser' ? '#ffffff' : document.getElementById('mColor').value;
+      const w = tool === 'eraser' ? 28 : 5;
+
+      ctx.beginPath(); ctx.moveTo(lastPt.x, lastPt.y); ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke();
+
+      padRef.child('events').push({
+        type: 'stroke', x1: lastPt.nx, y1: lastPt.ny, x2: p.nx, y2: p.ny, color: col, width: w
+      });
+      lastPt = p;
+    }
+
+    function end() { isPanning = false; panStart = null; drawing = false; lastPt = null; }
+
+    canvas.addEventListener('touchstart', start, { passive: false });
+    canvas.addEventListener('touchmove', move, { passive: false });
+    canvas.addEventListener('touchend', end);
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    canvas.addEventListener('mouseup', end);
+  </script>
+</body>
+</html>
