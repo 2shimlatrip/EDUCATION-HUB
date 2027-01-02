@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Education Hub | Pro Live Teaching Studio</title>
+  <title>Education Hub | Pro 1080p AI Live Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -41,16 +41,22 @@
       </div>
       <div class="min-w-0">
         <div class="flex items-center gap-2">
-          <h1 class="font-extrabold text-sm tracking-tight truncate">EduHub Live Studio</h1>
+          <h1 class="font-extrabold text-sm tracking-tight truncate">EduHub AI Studio</h1>
           <span id="classTimer" class="hidden px-2 py-0.5 rounded-md bg-slate-800 text-amber-300 font-mono text-[11px] font-bold">00:00:00</span>
+          <span id="rec1080Badge" class="hidden px-2 py-0.5 rounded-md bg-red-600 text-white font-mono text-[10px] font-extrabold live-pulse">REC 1080p</span>
         </div>
         <p id="statusLabel" class="text-[10px] text-slate-400 font-semibold flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-slate-500"></span> Offline Mode
+          <span class="w-2 h-2 rounded-full bg-slate-500"></span> Offline • AI Noise Cancel Ready
         </p>
       </div>
     </div>
 
     <div class="flex items-center gap-1.5 overflow-x-auto hide-scroll">
+      <!-- AI VOICE ENHANCER & 1.5X BOOST TOGGLE -->
+      <button onclick="cycleVoiceBoost()" id="aiVoiceBtn" title="AI Noise Cancellation + 1.5x Clarity Boost" class="px-2.5 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-500/70 text-emerald-300 text-[11px] font-extrabold hover:bg-emerald-900 shrink-0 flex items-center gap-1">
+        <i class="fa-solid fa-wand-magic-sparkles"></i><span id="aiVoiceLabel">AI Voice 1.5x</span>
+      </button>
+
       <button onclick="toggleSetupBar()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 hover:bg-slate-700 shrink-0" title="Toggle Class Setup">
         <i class="fa-solid fa-sliders mr-1"></i>Setup
       </button>
@@ -66,8 +72,8 @@
           <span id="micLevelBar" class="block h-full bg-emerald-400 w-0 transition-all duration-75"></span>
         </span>
       </button>
-      <button onclick="toggleRecording()" id="recordBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 hover:bg-slate-700 shrink-0">
-        <i class="fa-solid fa-circle text-red-500 mr-1"></i>Rec
+      <button onclick="toggleRecording()" id="recordBtn" title="Record in Full HD 1080p with AI Enhanced Audio" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 hover:bg-slate-700 shrink-0">
+        <i class="fa-solid fa-circle text-red-500 mr-1"></i>Rec 1080p
       </button>
       <button onclick="startLiveBroadcast()" id="goLiveBtn" class="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-lg shadow-red-900/40 shrink-0">
         <i class="fa-solid fa-tower-broadcast mr-1"></i>Go Live
@@ -84,6 +90,7 @@
       <span class="font-extrabold text-amber-300"><i class="fa-solid fa-key mr-1"></i>Teacher PIN:</span>
       <input id="teacherPinInput" type="text" placeholder="6-digit PIN" class="bg-slate-800 border border-amber-500/50 rounded-lg px-2.5 py-1 text-amber-200 font-bold w-32 focus:outline-none" />
       <button onclick="goLiveWithTeacherPin()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold">PIN Go Live</button>
+      <span class="text-[11px] text-emerald-400 font-semibold hidden sm:inline"><i class="fa-solid fa-shield-halved mr-1"></i>AI Noise Gate + 1.5x Studio Voice + 1080p HD Active</span>
       <span id="ytBridgeStatus" class="ml-auto text-[11px] font-bold text-slate-400"></span>
     </div>
     <div class="px-3 py-2 grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs">
@@ -102,7 +109,7 @@
   <!-- MAIN STUDIO WORKSPACE -->
   <div class="flex-1 flex min-h-0 relative overflow-hidden">
 
-    <!-- LEFT VERTICAL PROFESSIONAL TOOLBAR (PW / Unacademy Style) -->
+    <!-- LEFT VERTICAL PROFESSIONAL TOOLBAR -->
     <aside id="leftToolbar" class="w-14 bg-slate-900 border-r border-slate-800 flex flex-col items-center py-2.5 gap-1.5 overflow-y-auto hide-scroll shrink-0 z-20">
       <button onclick="setTool('pen')" id="tool-pen" title="Smooth Pen (P)" class="tool-btn tool-active w-10 h-10 rounded-xl border border-slate-700 bg-slate-800 flex items-center justify-center text-sm"><i class="fa-solid fa-pen"></i></button>
       <button onclick="setTool('highlighter')" id="tool-highlighter" title="Highlighter (H)" class="tool-btn w-10 h-10 rounded-xl border border-slate-700 bg-slate-800 flex items-center justify-center text-sm"><i class="fa-solid fa-highlighter"></i></button>
@@ -129,7 +136,7 @@
     <!-- CENTER INTERACTIVE BOARD -->
     <div class="flex-1 flex flex-col bg-slate-200 dark:bg-slate-950 relative min-w-0">
 
-      <!-- TOP SUB-TOOLBAR (Colors, Thickness, Board Theme, Slide Import) -->
+      <!-- TOP SUB-TOOLBAR -->
       <div id="subToolbar" class="bg-slate-900/95 border-b border-slate-800 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 z-20 text-xs">
         <div class="flex items-center gap-1.5 flex-wrap">
           <div class="flex items-center gap-1.5 bg-slate-800 px-2 py-1 rounded-xl border border-slate-700">
@@ -167,7 +174,7 @@
         </div>
       </div>
 
-      <!-- CANVAS VIEWPORT (Supports Zoom & Pan) -->
+      <!-- CANVAS VIEWPORT -->
       <div class="flex-1 relative overflow-hidden bg-slate-300 dark:bg-slate-950 flex items-center justify-center" id="canvasWrap">
         <div id="canvasStage" class="relative shadow-2xl origin-center transition-transform duration-75" style="width:100%; height:100%;">
           <canvas id="boardCanvas" class="w-full h-full bg-white"></canvas>
@@ -180,7 +187,7 @@
           <video id="teacherCam" autoplay muted playsinline class="w-full h-full object-cover"></video>
         </div>
 
-        <!-- FLOATING BOTTOM BAR: PAGES + SLIDE ZOOM CONTROLS -->
+        <!-- FLOATING BOTTOM BAR: PAGES + ZOOM -->
         <div class="absolute bottom-3 left-1/2 -translate-x-1/2 glass-bar border border-slate-700 rounded-2xl px-3 py-1.5 flex items-center gap-2 shadow-2xl text-xs font-bold z-30">
           <button onclick="prevPage()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700"><i class="fa-solid fa-chevron-left"></i></button>
           <span id="pageIndicator" class="min-w-[68px] text-center text-blue-300">Page 1 / 1</span>
@@ -235,10 +242,13 @@
 
     const defaultDB = { notice: 'Welcome to Education Hub!', upiId: '', upiName: 'Education Hub', coupons: [], announcements: [], batches: [], students: [], liveSessions: [], paymentRequests: [] };
     let currentSessionId = null, mediaStream = null, camOn = false, micOn = false;
-    let mediaRecorder = null, recordedChunks = [], isRecording = false, camSnapTimer = null;
-    let audioCtx = null, micAnalyser = null, micRaf = null, ytCleanOn = false;
-    let audioPeer = null, activeAudioCalls = {}, frameSyncTimer = null, livePreviewTimer = null;
+    let mediaRecorder = null, recordedChunks = [], isRecording = false, camSnapTimer = null, hdRenderTimer = null;
+    let ytCleanOn = false, audioPeer = null, activeAudioCalls = {}, frameSyncTimer = null, livePreviewTimer = null;
     let ytWs = null, ytRecorder = null, classTimerInterval = null, classSeconds = 0;
+
+    // AI VOICE STUDIO DSP ENGINE STATE
+    let audioCtx = null, micAnalyser = null, micRaf = null;
+    let enhancedAudioStream = null, voiceGainNode = null, voiceBoostLevel = 1.5;
 
     function getData() { return JSON.parse(localStorage.getItem(KEY)) || defaultDB; }
     function saveData(d) { localStorage.setItem(KEY, JSON.stringify(d)); dbRef.set(d); }
@@ -258,11 +268,7 @@
       }
     });
 
-    function toggleSetupBar() {
-      document.getElementById('setupContainer').classList.toggle('hidden');
-      setTimeout(resizeCanvas, 80);
-    }
-
+    function toggleSetupBar() { document.getElementById('setupContainer').classList.toggle('hidden'); setTimeout(resizeCanvas, 80); }
     function toggleYtCleanMode() {
       ytCleanOn = !ytCleanOn;
       document.getElementById('setupContainer').classList.toggle('hidden', ytCleanOn);
@@ -286,10 +292,8 @@
     }
 
     function startClassTimer() {
-      stopClassTimer();
-      classSeconds = 0;
-      const el = document.getElementById('classTimer');
-      el.classList.remove('hidden');
+      stopClassTimer(); classSeconds = 0;
+      const el = document.getElementById('classTimer'); el.classList.remove('hidden');
       classTimerInterval = setInterval(() => {
         classSeconds++;
         const h = String(Math.floor(classSeconds / 3600)).padStart(2, '0');
@@ -303,7 +307,114 @@
       document.getElementById('classTimer').classList.add('hidden');
     }
 
-    // DIRECT CLOUD YOUTUBE RELAY BRIDGE
+    // =========================================================================
+    // AI VOICE STUDIO DSP ENGINE (Noise Suppression + High-Pass + EQ + 1.5x Boost)
+    // =========================================================================
+    function cycleVoiceBoost() {
+      voiceBoostLevel = voiceBoostLevel === 1.5 ? 2.0 : (voiceBoostLevel === 2.0 ? 1.0 : 1.5);
+      if (voiceGainNode && audioCtx) {
+        voiceGainNode.gain.setTargetAtTime(voiceBoostLevel, audioCtx.currentTime, 0.03);
+      }
+      const lbl = document.getElementById('aiVoiceLabel');
+      const btn = document.getElementById('aiVoiceBtn');
+      if (voiceBoostLevel === 1.0) {
+        lbl.textContent = 'AI Voice 1.0x';
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold hover:bg-slate-700 shrink-0 flex items-center gap-1';
+      } else {
+        lbl.textContent = `AI Voice ${voiceBoostLevel}x`;
+        btn.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-500/70 text-emerald-300 text-[11px] font-extrabold hover:bg-emerald-900 shrink-0 flex items-center gap-1';
+      }
+    }
+
+    function buildEnhancedAudioPipeline(rawStream) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const source = audioCtx.createMediaStreamSource(rawStream);
+
+        // 1. High-Pass Filter (cuts fan, AC, hum & low-frequency rumble below 95Hz)
+        const highPass = audioCtx.createBiquadFilter();
+        highPass.type = 'highpass';
+        highPass.frequency.value = 95;
+        highPass.Q.value = 0.8;
+
+        // 2. Low-Pass Filter (cuts high-frequency hiss above 11kHz)
+        const lowPass = audioCtx.createBiquadFilter();
+        lowPass.type = 'lowpass';
+        lowPass.frequency.value = 11000;
+
+        // 3. Vocal Presence & Clarity EQ (+5dB boost at 3.2kHz for crisp speech)
+        const clarityEQ = audioCtx.createBiquadFilter();
+        clarityEQ.type = 'peaking';
+        clarityEQ.frequency.value = 3200;
+        clarityEQ.Q.value = 1.1;
+        clarityEQ.gain.value = 5.0;
+
+        // 4. Studio Dynamics Compressor (levels speech & prevents clipping on 1.5x boost)
+        const compressor = audioCtx.createDynamicsCompressor();
+        compressor.threshold.value = -26;
+        compressor.knee.value = 18;
+        compressor.ratio.value = 4.5;
+        compressor.attack.value = 0.004;
+        compressor.release.value = 0.14;
+
+        // 5. Smart Noise Gate + 1.5x Studio Gain Boost
+        const gateGain = audioCtx.createGain();
+        gateGain.gain.value = 1.0;
+
+        voiceGainNode = audioCtx.createGain();
+        voiceGainNode.gain.value = voiceBoostLevel; // Default 1.5x louder & clearer
+
+        micAnalyser = audioCtx.createAnalyser();
+        micAnalyser.fftSize = 256;
+
+        const dest = audioCtx.createMediaStreamDestination();
+
+        // Connect DSP chain: Source -> HighPass -> LowPass -> ClarityEQ -> Compressor -> NoiseGate -> 1.5x Gain -> Destination
+        source.connect(highPass);
+        highPass.connect(lowPass);
+        lowPass.connect(clarityEQ);
+        clarityEQ.connect(compressor);
+        compressor.connect(gateGain);
+        gateGain.connect(voiceGainNode);
+        voiceGainNode.connect(micAnalyser);
+        voiceGainNode.connect(dest);
+
+        enhancedAudioStream = dest.stream;
+
+        // Real-time Noise Gate & Meter Loop (Mutes background noise when silent)
+        const data = new Uint8Array(micAnalyser.frequencyBinCount);
+        const bar = document.getElementById('micLevelBar');
+        function tick() {
+          if (!micOn) { bar.style.width = '0%'; return; }
+          micAnalyser.getByteFrequencyData(data);
+          const avg = data.reduce((a, b) => a + b, 0) / data.length;
+          // Noise Gate threshold: silences background noise floor automatically
+          const targetGate = avg < 3.5 ? 0.04 : 1.0;
+          gateGain.gain.setTargetAtTime(targetGate, audioCtx.currentTime, 0.04);
+          bar.style.width = Math.min(100, Math.round(avg * 2.4)) + '%';
+          micRaf = requestAnimationFrame(tick);
+        }
+        tick();
+        return enhancedAudioStream;
+      } catch (err) {
+        console.warn('DSP fallback to raw mic:', err);
+        return rawStream;
+      }
+    }
+
+    function getActiveProcessedAudioTrack() {
+      if (enhancedAudioStream && enhancedAudioStream.getAudioTracks().length) {
+        return enhancedAudioStream.getAudioTracks()[0];
+      }
+      if (mediaStream && mediaStream.getAudioTracks().length) {
+        return mediaStream.getAudioTracks()[0];
+      }
+      return null;
+    }
+
+    // DIRECT CLOUD YOUTUBE RELAY BRIDGE (Uses Enhanced 1.5x AI Voice)
     function startDirectYouTubeBridge() {
       const key = (document.getElementById('ytStreamKey')?.value || '').trim();
       const statusEl = document.getElementById('ytBridgeStatus');
@@ -313,17 +424,15 @@
       ytWs = new WebSocket(`${YT_RELAY_WSS}?key=${encodeURIComponent(key)}`);
       ytWs.onopen = () => {
         const boardStream = canvas.captureStream(30);
-        if (mediaStream && mediaStream.getAudioTracks().length) {
-          boardStream.addTrack(mediaStream.getAudioTracks()[0]);
-        }
+        const audioTrack = getActiveProcessedAudioTrack();
+        if (audioTrack) boardStream.addTrack(audioTrack);
+
         const mime = MediaRecorder.isTypeSupported('video/webm; codecs=h264,opus')
           ? 'video/webm; codecs=h264,opus'
           : 'video/webm';
-        ytRecorder = new MediaRecorder(boardStream, { mimeType: mime });
+        ytRecorder = new MediaRecorder(boardStream, { mimeType: mime, videoBitsPerSecond: 3000000, audioBitsPerSecond: 128000 });
         ytRecorder.ondataavailable = (e) => {
-          if (e.data.size > 0 && ytWs && ytWs.readyState === WebSocket.OPEN) {
-            ytWs.send(e.data);
-          }
+          if (e.data.size > 0 && ytWs && ytWs.readyState === WebSocket.OPEN) ytWs.send(e.data);
         };
         ytRecorder.start(250);
         if (statusEl) statusEl.innerHTML = '<span class="text-red-400"><i class="fa-brands fa-youtube mr-1"></i>YT Live Connected</span>';
@@ -342,25 +451,6 @@
       if (statusEl) statusEl.textContent = '';
     }
 
-    function startMicMeter(stream) {
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const src = audioCtx.createMediaStreamSource(stream);
-        micAnalyser = audioCtx.createAnalyser(); micAnalyser.fftSize = 64;
-        src.connect(micAnalyser);
-        const data = new Uint8Array(micAnalyser.frequencyBinCount);
-        const bar = document.getElementById('micLevelBar');
-        function tick() {
-          if (!micOn) { bar.style.width = '0%'; return; }
-          micAnalyser.getByteFrequencyData(data);
-          const avg = data.reduce((a, b) => a + b, 0) / data.length;
-          bar.style.width = Math.min(100, Math.round(avg * 2.2)) + '%';
-          micRaf = requestAnimationFrame(tick);
-        }
-        tick();
-      } catch {}
-    }
-
     function initAudioBroadcaster(sessionId) {
       if (audioPeer) { try { audioPeer.destroy(); } catch {} }
       audioPeer = new Peer('eduhub_' + sessionId, {
@@ -370,9 +460,8 @@
       firebase.database().ref(`${KEY}_audio_listeners/${sessionId}`).on('child_added', (snap) => {
         const studentPeerId = snap.val();
         if (!studentPeerId || activeAudioCalls[studentPeerId]) return;
-        if (mediaStream && mediaStream.getAudioTracks().length) {
-          activeAudioCalls[studentPeerId] = audioPeer.call(studentPeerId, new MediaStream(mediaStream.getAudioTracks()));
-        }
+        const track = getActiveProcessedAudioTrack();
+        if (track) activeAudioCalls[studentPeerId] = audioPeer.call(studentPeerId, new MediaStream([track]));
       });
     }
 
@@ -384,8 +473,9 @@
     }
 
     function pushMicToWaitingStudents() {
-      if (!currentSessionId || !audioPeer || !mediaStream || !mediaStream.getAudioTracks().length) return;
-      const audioOnly = new MediaStream(mediaStream.getAudioTracks());
+      const track = getActiveProcessedAudioTrack();
+      if (!currentSessionId || !audioPeer || !track) return;
+      const audioOnly = new MediaStream([track]);
       firebase.database().ref(`${KEY}_audio_listeners/${currentSessionId}`).once('value', (snap) => {
         Object.values(snap.val() || {}).forEach(studentPeerId => {
           if (studentPeerId && !activeAudioCalls[studentPeerId]) {
@@ -411,7 +501,7 @@
     async function toggleCamera() {
       if (!mediaStream || !mediaStream.getVideoTracks().length) {
         try {
-          const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const vStream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } });
           if (!mediaStream) mediaStream = new MediaStream();
           vStream.getVideoTracks().forEach(t => mediaStream.addTrack(t));
           document.getElementById('teacherCam').srcObject = mediaStream;
@@ -430,16 +520,28 @@
     async function toggleMic() {
       if (!mediaStream || !mediaStream.getAudioTracks().length) {
         try {
-          const aStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+          const aStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              channelCount: 1,
+              sampleRate: 48000
+            }
+          });
           if (!mediaStream) mediaStream = new MediaStream();
           aStream.getAudioTracks().forEach(t => mediaStream.addTrack(t));
-          micOn = true; startMicMeter(aStream); pushMicToWaitingStudents();
+          micOn = true;
+          buildEnhancedAudioPipeline(aStream);
+          pushMicToWaitingStudents();
         } catch { return alert('Mic permission allow karein.'); }
       } else {
         micOn = !micOn;
         mediaStream.getAudioTracks().forEach(t => t.enabled = micOn);
-        if (micOn) { startMicMeter(new MediaStream(mediaStream.getAudioTracks())); pushMicToWaitingStudents(); }
-        else if (micRaf) cancelAnimationFrame(micRaf);
+        if (micOn) {
+          buildEnhancedAudioPipeline(new MediaStream(mediaStream.getAudioTracks()));
+          pushMicToWaitingStudents();
+        } else if (micRaf) cancelAnimationFrame(micRaf);
       }
       updateMediaUI();
     }
@@ -457,10 +559,14 @@
     async function ensureMicStarted() {
       if (!micOn && (!mediaStream || !mediaStream.getAudioTracks().length)) {
         try {
-          const aStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+          const aStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, sampleRate: 48000 }
+          });
           if (!mediaStream) mediaStream = new MediaStream();
           aStream.getAudioTracks().forEach(t => mediaStream.addTrack(t));
-          micOn = true; startMicMeter(aStream); updateMediaUI();
+          micOn = true;
+          buildEnhancedAudioPipeline(aStream);
+          updateMediaUI();
         } catch {}
       }
     }
@@ -543,30 +649,84 @@
       saveData(d); stopCamSnapshotSync(); currentSessionId = null;
       document.getElementById('goLiveBtn').classList.remove('hidden');
       document.getElementById('endLiveBtn').classList.add('hidden');
-      document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span> Offline Mode`;
+      document.getElementById('statusLabel').innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span> Offline • AI Noise Cancel Ready`;
       if (isRecording) toggleRecording();
       alert('Class ended aur Recorded Classes folder mein save ho gayi!');
     }
 
-    function toggleRecording() {
+    // =========================================================================
+    // TRUE 1080p FULL-HD RECORDING (1920x1080 @ 30fps + 1.5x AI Enhanced Audio)
+    // =========================================================================
+    async function toggleRecording() {
       const btn = document.getElementById('recordBtn');
+      const badge = document.getElementById('rec1080Badge');
+
       if (!isRecording) {
-        const boardStream = canvas.captureStream(30);
-        if (mediaStream && mediaStream.getAudioTracks().length) boardStream.addTrack(mediaStream.getAudioTracks()[0]);
+        await ensureMicStarted();
+
+        // Dedicated 1920x1080 Full HD Offscreen Canvas
+        const hdCanvas = document.createElement('canvas');
+        hdCanvas.width = 1920;
+        hdCanvas.height = 1080;
+        const hdCtx = hdCanvas.getContext('2d');
+        hdCtx.imageSmoothingEnabled = true;
+        hdCtx.imageSmoothingQuality = 'high';
+
+        const render1080Frame = () => {
+          hdCtx.drawImage(canvas, 0, 0, 1920, 1080);
+          hdCtx.drawImage(overlay, 0, 0, 1920, 1080);
+          if (camOn) {
+            const vid = document.getElementById('teacherCam');
+            if (vid && vid.videoWidth) {
+              hdCtx.save();
+              hdCtx.strokeStyle = '#3b82f6';
+              hdCtx.lineWidth = 4;
+              hdCtx.strokeRect(1620, 840, 270, 210);
+              hdCtx.drawImage(vid, 1620, 840, 270, 210);
+              hdCtx.restore();
+            }
+          }
+        };
+        render1080Frame();
+        hdRenderTimer = setInterval(render1080Frame, 1000 / 30);
+
+        const hdStream = hdCanvas.captureStream(30);
+        const aiAudioTrack = getActiveProcessedAudioTrack();
+        if (aiAudioTrack) hdStream.addTrack(aiAudioTrack);
+
         recordedChunks = [];
-        mediaRecorder = new MediaRecorder(boardStream, { mimeType: 'video/webm' });
+        const recMime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+          ? 'video/webm;codecs=vp9,opus'
+          : 'video/webm';
+
+        mediaRecorder = new MediaRecorder(hdStream, {
+          mimeType: recMime,
+          videoBitsPerSecond: 6000000, // 6 Mbps crisp 1080p Full HD
+          audioBitsPerSecond: 192000   // 192 kbps Studio Voice
+        });
+
         mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
         mediaRecorder.onstop = () => {
-          const url = URL.createObjectURL(new Blob(recordedChunks, { type: 'video/webm' }));
-          const a = document.createElement('a'); a.href = url; a.download = `class-${Date.now()}.webm`; a.click();
+          if (hdRenderTimer) { clearInterval(hdRenderTimer); hdRenderTimer = null; }
+          const blob = new Blob(recordedChunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `EduHub-1080p-Class-${Date.now()}.webm`;
+          a.click();
         };
-        mediaRecorder.start(); isRecording = true;
-        btn.innerHTML = `<i class="fa-solid fa-stop text-red-500 mr-1"></i>Stop`;
+
+        mediaRecorder.start(500);
+        isRecording = true;
+        btn.innerHTML = `<i class="fa-solid fa-stop text-red-500 mr-1"></i>Stop 1080p`;
         btn.classList.add('border-red-500', 'text-red-400');
+        badge.classList.remove('hidden');
       } else {
-        mediaRecorder.stop(); isRecording = false;
-        btn.innerHTML = `<i class="fa-solid fa-circle text-red-500 mr-1"></i>Rec`;
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+        isRecording = false;
+        btn.innerHTML = `<i class="fa-solid fa-circle text-red-500 mr-1"></i>Rec 1080p`;
         btn.classList.remove('border-red-500', 'text-red-400');
+        badge.classList.add('hidden');
       }
     }
 
@@ -685,7 +845,6 @@
       redoStack = [];
     }
 
-    // LIVE SYNC: FULL FRAME (HIGH QUALITY JPEG)
     function syncFullFrame(useOverlay = false) {
       if (!currentSessionId) return;
       clearTimeout(frameSyncTimer);
@@ -709,10 +868,8 @@
       }, useOverlay ? 90 : 30);
     }
 
-    // REAL-TIME SHAPE PREVIEW SYNC (So students see rectangle/circle/line WHILE drawing!)
     function syncLiveShapePreview() {
-      if (!currentSessionId) return;
-      if (livePreviewTimer) return;
+      if (!currentSessionId || livePreviewTimer) return;
       livePreviewTimer = setTimeout(() => {
         livePreviewTimer = null;
         syncFullFrame(true);
@@ -742,19 +899,17 @@
       a.click();
     }
 
-    // IMPORT PDF / PPTX / IMAGE
     async function importFile(e) {
       const file = e.target.files[0]; if (!file) return;
-      saveCurrentPageData();
-      resetZoom();
+      saveCurrentPageData(); resetZoom();
       if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
         const pdfDoc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
         for (let i = 1; i <= pdfDoc.numPages; i++) {
           const page = await pdfDoc.getPage(i);
-          const vp = page.getViewport({ scale: 2.2 });
+          const vp = page.getViewport({ scale: 2.5 });
           const off = document.createElement('canvas'); off.width = vp.width; off.height = vp.height;
           await page.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
-          pages.push({ dataUrl: await fitImageToBoard(off.toDataURL('image/jpeg', 0.94)), bg: '#ffffff', gridMode: 'none' });
+          pages.push({ dataUrl: await fitImageToBoard(off.toDataURL('image/jpeg', 0.95)), bg: '#ffffff', gridMode: 'none' });
         }
         loadPage(pages.length - pdfDoc.numPages);
       } else if (file.name.toLowerCase().endsWith('.pptx')) {
@@ -835,10 +990,7 @@
     function startDraw(e) {
       const p = getPt(e);
       if (tool === 'pan') { isPanning = true; panStart = { x: p.rawX - panX, y: p.rawY - panY }; return; }
-      if (tool === 'laser') {
-        laserDot.style.left = p.x + 'px'; laserDot.style.top = p.y + 'px'; laserDot.classList.remove('hidden');
-        return;
-      }
+      if (tool === 'laser') { laserDot.style.left = p.x + 'px'; laserDot.style.top = p.y + 'px'; laserDot.classList.remove('hidden'); return; }
       if (tool === 'text') {
         const txt = prompt('Board par likhne ke liye text daalein:');
         if (txt) {
@@ -862,10 +1014,7 @@
     function draw(e) {
       const p = getPt(e);
       if (isPanning && panStart) { panX = p.rawX - panStart.x; panY = p.rawY - panStart.y; applyTransform(); return; }
-      if (tool === 'laser') {
-        laserDot.style.left = p.x + 'px'; laserDot.style.top = p.y + 'px';
-        return;
-      }
+      if (tool === 'laser') { laserDot.style.left = p.x + 'px'; laserDot.style.top = p.y + 'px'; return; }
       if (!drawing) return;
       e.preventDefault();
       const lw = Number(document.getElementById('brushSize').value);
@@ -873,7 +1022,7 @@
       if (isShapeTool()) {
         octx.clearRect(0, 0, overlay.width, overlay.height);
         drawShape(octx, tool, startPt, p, color, lw);
-        syncLiveShapePreview(); // Student sees rectangle/circle/line LIVE while drawing!
+        syncLiveShapePreview();
       } else {
         pts.push(p);
         if (pts.length >= 3) {
@@ -912,7 +1061,6 @@
     canvas.addEventListener('touchmove', draw, { passive: false });
     canvas.addEventListener('touchend', endDraw);
 
-    // KEYBOARD SHORTCUTS
     window.addEventListener('keydown', (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undoBoard(); }
