@@ -60,6 +60,9 @@
       <button onclick="toggleSetupBar()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 hover:bg-slate-700 shrink-0" title="Toggle Class Setup">
         <i class="fa-solid fa-sliders mr-1"></i>Setup
       </button>
+      <button onclick="openMobilePadQr()" class="px-2.5 py-1.5 rounded-lg bg-indigo-950/80 border border-indigo-500 text-indigo-300 text-[11px] font-bold hover:bg-indigo-900 shrink-0">
+        <i class="fa-solid fa-mobile-screen-button mr-1"></i>Mobile Pad
+      </button>
       <button onclick="toggleYtCleanMode()" id="ytCleanBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 hover:bg-slate-700 shrink-0">
         <i class="fa-solid fa-expand mr-1"></i>Focus
       </button>
@@ -1102,6 +1105,42 @@
 
     resizeCanvas();
     populateBatches();
+    let mobilePadId = 'pad_' + Math.floor(1000 + Math.random() * 9000);
+    let mobilePadRef = null;
+
+    function openMobilePadQr() {
+      const baseUrl = location.href.replace(/live\.html.*$/, 'pad.html');
+      const padUrl = `${baseUrl}?pad=${mobilePadId}`;
+
+      // Current board frame mobile ko bhej dein taaki zoom karke usi slide par likh sakein
+      if (!mobilePadRef) {
+        mobilePadRef = firebase.database().ref(`edu_hub_mobile_pad/${mobilePadId}`);
+        mobilePadRef.child('events').on('child_added', (snap) => {
+          const ev = snap.val(); if (!ev) return;
+          if (ev.type === 'stroke') {
+            ctx.beginPath();
+            ctx.moveTo(ev.x1 * canvas.width, ev.y1 * canvas.height);
+            ctx.lineTo(ev.x2 * canvas.width, ev.y2 * canvas.height);
+            ctx.strokeStyle = ev.color; ctx.lineWidth = ev.width; ctx.lineCap = 'round'; ctx.stroke();
+            syncLiveShapePreview();
+          } else if (ev.type === 'text') {
+            ctx.fillStyle = ev.color; ctx.font = 'bold 28px Inter, sans-serif';
+            ctx.fillText(ev.text, ev.nx * canvas.width, ev.ny * canvas.height);
+            saveCurrentPageData(); pushHistory(); syncFullFrame(false);
+          }
+        });
+      }
+      mobilePadRef.child('bgFrame').set(canvas.toDataURL('image/jpeg', 0.8));
+
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(padUrl)}`;
+      const w = window.open('', 'MobilePadQR', 'width=320,height=380');
+      w.document.write(`<body style="font-family:sans-serif;text-align:center;background:#0f172a;color:#fff;padding:20px">
+        <h3>Scan from Phone</h3>
+        <img src="${qrUrl}" style="background:#fff;padding:10px;border-radius:12px;margin:10px auto"/>
+        <p style="font-size:11px;color:#94a3b8;word-break:break-all">${padUrl}</p>
+        <p style="font-size:12px;color:#34d399">Zoom & write/type on phone — syncs live to laptop!</p>
+      </body>`);
+    }
   </script>
 </body>
 </html>
